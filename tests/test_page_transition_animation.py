@@ -185,6 +185,7 @@ class MainWindowTransitionTests(unittest.TestCase):
             window.close()
             try:
                 import shiboken6
+
                 shiboken6.delete(window)
             except Exception:
                 window.deleteLater()

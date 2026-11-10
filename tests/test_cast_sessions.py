@@ -146,6 +146,7 @@ class AutoTuneTests(unittest.TestCase):
         self.assertEqual(tuning.resolution, "720")
         # >90fps 自动收敛到 60
         self.assertEqual(tuning.fps, 60)
+        self.assertIn("60", tuning.reason)
 
 
 if __name__ == "__main__":
