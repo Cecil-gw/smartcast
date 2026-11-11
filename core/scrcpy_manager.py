@@ -56,6 +56,9 @@ class ScrcpyManager(QObject):
         turn_screen_off: bool = False,
     ) -> list[str]:
         command = ["-s", serial]
+        # 电脑端硬件解码（D3D11VA 等）；不可用时自动回退软件解码，
+        # 避免开局模糊与偶发模糊（软解 720x1600@60 压力大）
+        command += ["--hwdec=auto"]
         if turn_screen_off:
             command += ["--turn-screen-off"]
         if codec and codec.lower() != "auto":
