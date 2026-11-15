@@ -11,6 +11,7 @@ resources/assets/illustrations/
 ├── casting/background.png    投屏中心
 ├── control/background.png    设备控制（详情页）
 ├── media/background.png      媒体管理
+├── transfer/background.png   文件传输
 ├── cast_settings/background.png  投屏设置
 ├── settings/background.png   设置
 └── logs/background.png       运行日志
@@ -27,12 +28,14 @@ resources/assets/illustrations/
 
 | 页面 | 显示模式 | 默认位置 | 透明度 | 遮罩 |
 |---|---|---|---|---|
-| 首页 | 右侧装饰 | 右 | 0.62 | 34 |
-| 设备管理 | 右侧装饰 | 右 | 0.50 | 44 |
-| 投屏中心 | 全区域背景 | 居中 | 0.40 | 108 |
-| 设备控制 | 水印 | 居中 | 0.30 | 70 |
-| 媒体管理 | 右侧装饰 | 右 | 0.44 | 52 |
-| 设置 | 水印 | 右 | 0.26 | 62 |
-| 日志 | 水印 | 居中 | 0.18 | 84 |
+| 首页 | 右侧装饰 | 右 | 0.95 | 0 |
+| 设备管理 | 右侧装饰 | 右 | 0.92 | 0 |
+| 投屏中心 | 右侧装饰 | 右 | 0.92 | 0 |
+| 设备控制 | 右侧装饰 | 右 | 0.88 | 0 |
+| 媒体管理 | 右侧装饰 | 右 | 0.92 | 0 |
+| 文件传输 | 右侧装饰 | 右 | 0.92 | 0 |
+| 投屏设置 | 右侧装饰 | 右 | 0.70 | 0 |
+| 设置 | 右侧装饰 | 右 | 0.78 | 0 |
+| 日志 | 右侧装饰 | 右 | 0.55 | 24 |
 
-这些默认值集中定义在 `ui/background_manager.py` 的 `BACKGROUND_SPECS` 中。
+这些默认值集中定义在 `ui/theme.py` 的 `BACKGROUND_SPECS` 中。

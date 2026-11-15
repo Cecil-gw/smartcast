@@ -93,6 +93,15 @@ SmartCast 是一个面向 Windows 的 Android 设备投屏与管理工作台。�
 - **历史记录持久化**，支持按设备 / 类型筛选，打开文件、打开目录、删除记录、删除文件（二次确认，删记录与删文件互不影响）。
 - 文件被用户手动删除时，历史记录会标记为“缺失”而不是报错。
 
+### 文件传输
+
+- 侧边栏「文件传输」提供电脑与手机双向多文件传输。
+- 发送到手机：真实 ADB 目录浏览、新建文件夹、多文件追加、自动去重、单项移除。
+- 从手机取回：跨目录勾选、待选列表保留、全选当前目录、电脑保存目录选择。
+- 同名文件支持自动重命名、覆盖、跳过或取消，不会静默覆盖。
+- 显示文件数量、大小和文件级进度；成功项移除，失败项保留重试。
+- 支持把手机文件直接拖到 Windows 桌面或资源管理器。
+
 ### 视觉与背景
 
 - 浅色主题（无边框圆角窗口）、自定义标题栏、右下角缩放。
@@ -182,6 +191,14 @@ python main.py
 
 Android 11+ 的「无线调试」端口是随机的（如 `39401`），全子网扫描无法发现；但**连接过一次之后地址会被记住**，下次扫描会优先直连，秒级恢复。
 
+### 文件传输
+
+1. 进入侧边栏「文件传输」，选择目标设备；
+2. 发送到手机：选择手机目标目录，再选择电脑文件，确认后点「发送到手机」；
+3. 从手机取回：点「选择手机文件」跨目录勾选文件，再选择电脑保存目录，点「取回到电脑」；
+4. 同名文件可选择自动重命名、覆盖、跳过或取消；
+5. 手机文件浏览器中选中文件后，可直接拖到 Windows 桌面或资源管理器。
+
 ### 手机控制 / 屏幕控制
 
 - 首页「手机控制」面板：设置当前主设备后可直接发送按键；
@@ -213,13 +230,15 @@ SmartCast/
 │   ├── parameter_optimizer.py  # 码率建议（硬件编码优先）
 │   ├── cast_session.py         # 投屏会话模型与时长格式化
 │   ├── scrcpy_manager.py       # scrcpy 进程 / 窗口 / 会话生命周期
-│   └── media_manager.py        # 截图、录屏、媒体历史
+│   ├── media_manager.py        # 截图、录屏、媒体历史
+│   └── file_transfer.py        # ADB push/pull、目录浏览、命名冲突
 ├── workers/                    # QThread 后台任务
 │   ├── device_worker.py        # 定时设备扫描
 │   ├── detection_worker.py     # 编码器检测线程
 │   ├── control_worker.py       # 手机控制命令
 │   ├── screen_worker.py        # 屏幕控制命令
 │   ├── media_worker.py         # 截图 / 录屏
+│   ├── file_transfer_worker.py # 文件传输与手机目录读取
 │   ├── network_worker.py       # 无线连接 / 断开 / 扫描 / ADB Server
 │   └── tool_check_worker.py    # 工具可用性检测
 ├── ui/
@@ -227,7 +246,7 @@ SmartCast/
 │   ├── theme.py                # 主题与样式表
 │   ├── icons.py                # 内置 SVG 图标
 │   ├── components/             # 卡片、标题栏、控制条、面板等复用组件
-│   └── pages/                  # 首页 / 设备 / 投屏中心 / 媒体 / 设置 / 指南 / 日志
+│   └── pages/                  # 首页 / 设备 / 投屏中心 / 媒体 / 文件传输 / 设置 / 指南 / 日志
 ├── utils/
 │   ├── config_manager.py       # settings.json + devices.json
 │   ├── system_utils.py         # 工具路径解析、命令执行
@@ -253,6 +272,7 @@ resources/assets/illustrations/
 ├── casting/background.png    投屏中心
 ├── control/background.png    设备控制（详情页）
 ├── media/background.png      媒体管理
+├── transfer/background.png   文件传输
 ├── cast_settings/background.png  投屏设置
 ├── settings/background.png   设置
 └── logs/background.png       运行日志
@@ -261,7 +281,7 @@ resources/assets/illustrations/
 - 图片建议 16:9 横图、宽度 1600px 以上，单张 < 5MB；
 - 超过 2560px 宽会自动缩小解码以节省内存；
 - 图片缺失或损坏时自动回退纯色背景，不会报错；
-- 各页面的默认展示模式、透明度、遮罩集中在 `ui/background_manager.py` 的 `BACKGROUND_SPECS`；
+- 各页面的默认展示模式、透明度、缩放与遮罩集中在 `ui/theme.py` 的 `BACKGROUND_SPECS`；
 - 也可在 `settings.json` 中调整 `background_enabled` / `background_opacity` /
   `background_mode`（fill / right / watermark）/ `background_position`（left / center / right）。
 

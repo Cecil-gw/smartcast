@@ -21,7 +21,7 @@ def main() -> int:
         assert window.title_bar.close_button.isVisible()
         # guide nav present between cast and logs
         keys = [item[0] for item in window.sidebar.NAV_ITEMS]
-        assert keys.index("sessions") == keys.index("devices") + 1 and keys.index("media") == keys.index("guide") + 1 and keys.index("logs") == keys.index("media") + 1
+        assert keys.index("sessions") == keys.index("devices") + 1 and keys.index("media") == keys.index("guide") + 1 and keys.index("transfer") == keys.index("media") + 1 and keys.index("logs") == keys.index("transfer") + 1
         window._navigate("guide")
         app.processEvents()
         assert window.stack.currentWidget() is window.guide_page

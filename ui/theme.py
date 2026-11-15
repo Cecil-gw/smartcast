@@ -361,6 +361,35 @@ QComboBox QAbstractItemView {{
     selection-background-color: {COLORS['accent_soft']};
     outline: none;
 }}
+QListWidget#TransferFileList, QTreeWidget#PhoneBrowserList, QListWidget#PendingTransferList {{
+    background: rgba(251, 253, 251, 0.72);
+    border: 1px solid {COLORS['border']};
+    border-radius: 8px;
+    outline: none;
+    padding: 3px;
+}}
+QListWidget#TransferFileList::item, QTreeWidget#PhoneBrowserList::item,
+QListWidget#PendingTransferList::item {{
+    border-radius: 6px;
+    padding: 2px 4px;
+}}
+QListWidget#TransferFileList::item:selected, QTreeWidget#PhoneBrowserList::item:selected,
+QListWidget#PendingTransferList::item:selected {{
+    background: {COLORS['accent_soft']};
+    color: {COLORS['text']};
+}}
+QFrame#TransferFileRow {{
+    background: transparent;
+    border: none;
+}}
+QTreeWidget#PhoneBrowserList QHeaderView::section {{
+    background: {COLORS['panel']};
+    color: {COLORS['muted']};
+    border: none;
+    border-bottom: 1px solid {COLORS['border']};
+    padding: 5px 7px;
+    font-weight: 600;
+}}
 QSpinBox::up-button, QSpinBox::down-button {{ width: 20px; background: {COLORS['panel']}; border: none; }}
 QSpinBox::up-button:hover, QSpinBox::down-button:hover {{ background: #E7EFE9; }}
 
@@ -439,6 +468,7 @@ class BackgroundSpec:
     opacity: float = 0.55
     mask_alpha: int = 42
     offset_x_ratio: float = 0.0  # 整体向右偏移（占页面宽度的比例），用于微调人物位置
+    scale: float = 1.0             # 仅对当前页面背景做额外缩放
 
     @property
     def relative_path(self) -> str:
@@ -454,6 +484,10 @@ BACKGROUND_SPECS: dict[str, BackgroundSpec] = {
     "casting": BackgroundSpec("casting", MODE_RIGHT, POSITION_RIGHT, 0.92, 0),
     "control": BackgroundSpec("control", MODE_RIGHT, POSITION_RIGHT, 0.88, 0),
     "media": BackgroundSpec("media", MODE_RIGHT, POSITION_RIGHT, 0.92, 0),
+    # 文件传输：透明人物立绘，与其它人物背景页保持一致
+    "transfer": BackgroundSpec(
+        "transfer", MODE_RIGHT, POSITION_RIGHT, 0.92, 0, scale=1.08
+    ),
     # 投屏设置：沿用原「设置」插画（该图右侧有透明留白，需要轻微右移）
     "cast_settings": BackgroundSpec("cast_settings", MODE_RIGHT, POSITION_RIGHT, 0.70, 0, offset_x_ratio=0.10),
     # 设置：新插画，贴右下即可
@@ -517,6 +551,7 @@ class BackgroundLayer(QWidget):
         self._theme = "light"
         self._fill_base = False
         self._offset_x_ratio = 0.0
+        self._scale = 1.0
         self._zoom = 1.0
         self._zoom_anim = None
         self._animations_enabled = True
@@ -592,6 +627,12 @@ class BackgroundLayer(QWidget):
         self._recompute()
         self.update()
 
+    def set_scale(self, scale: float) -> None:
+        self._scale = max(0.5, min(2.0, float(scale)))
+        self._scaled = None
+        self._recompute()
+        self.update()
+
     # -- geometry ------------------------------------------------------
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -625,8 +666,8 @@ class BackgroundLayer(QWidget):
         if self._mode == MODE_RIGHT:
             # 右侧人物立绘：高度撑满，宽度等比，贴右下；
             # 宽度限制在 440px 内，避免覆盖左侧功能面板
-            box_w = min(area.width(), 440)
-            box_h = area.height()
+            box_w = int(min(area.width(), 440) * self._scale)
+            box_h = int(area.height() * self._scale)
         else:  # watermark
             box_w = int(area.width() * 0.70)
             box_h = int(area.height() * 0.86)
@@ -790,6 +831,7 @@ class BackgroundManager(QObject):
         self.layer.set_opacity(spec.opacity * self._opacity_scale)
         self.layer.set_mask_alpha(spec.mask_alpha)
         self.layer.set_offset_x_ratio(spec.offset_x_ratio)
+        self.layer.set_scale(spec.scale)
         self.layer.set_source(pixmap)
         self.fade_layer.set_source(None)
         self.fade_layer.set_opacity(0)
@@ -800,6 +842,7 @@ class BackgroundManager(QObject):
         self.fade_layer.set_mode(self._mode_override or spec.mode)
         self.fade_layer.set_position(self._position_override or spec.position)
         self.fade_layer.set_offset_x_ratio(spec.offset_x_ratio)
+        self.fade_layer.set_scale(spec.scale)
         self.fade_layer.set_source(pixmap)
         self.fade_layer.set_opacity(0.0)
 
@@ -837,6 +880,7 @@ class BackgroundManager(QObject):
         self.layer.set_mode(self._mode_override or spec.mode)
         self.layer.set_position(self._position_override or spec.position)
         self.layer.set_offset_x_ratio(spec.offset_x_ratio)
+        self.layer.set_scale(spec.scale)
         self.layer.set_opacity(spec.opacity * self._opacity_scale)
         self.layer.set_source(self.fade_layer._source)
         self.fade_layer.set_source(None)

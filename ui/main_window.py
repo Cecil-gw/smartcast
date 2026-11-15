@@ -60,6 +60,7 @@ from ui.components.status_bar import StatusBar
 from ui.components.toast import Toast
 from ui.dialogs import FaqDialog
 from ui.phone_file_browser import PhoneFileBrowserDialog
+from ui.phone_dir_picker import PhoneDirPickerDialog
 from ui.network_connect_dialog import NetworkConnectDialog
 from ui.log_bridge import LogEmitter, QtLogHandler
 from ui.pages.cast_settings_page import CastSettingsPage
@@ -68,6 +69,7 @@ from ui.pages.detail_page import DetailPage
 from ui.pages.guide_page import GuidePage
 from ui.pages.media_page import MediaPage
 from ui.pages.sessions_page import SessionsPage
+from ui.pages.transfer_page import TransferPage
 from ui.pages.log_page import LogPage
 from ui.pages.overview_page import OverviewPage
 from ui.pages.settings_page import SettingsPage
@@ -207,6 +209,7 @@ class MainWindow(QMainWindow):
         self.device_page = DevicePage()
         self.sessions_page = SessionsPage()
         self.media_page = MediaPage()
+        self.transfer_page = TransferPage()
         self.cast_page = CastSettingsPage()
         self.guide_page = GuidePage()
         self.settings_page = SettingsPage()
@@ -216,6 +219,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.device_page)
         self.stack.addWidget(self.sessions_page)
         self.stack.addWidget(self.media_page)
+        self.stack.addWidget(self.transfer_page)
         self.stack.addWidget(self.cast_page)
         self.stack.addWidget(self.guide_page)
         self.stack.addWidget(self.settings_page)
@@ -258,6 +262,7 @@ class MainWindow(QMainWindow):
             self.guide_page: "control",
             self.settings_page: "settings",
             self.media_page: "media",
+            self.transfer_page: "transfer",
             self.log_page: "logs",
             self.detail_page: "control",
         }
@@ -334,6 +339,10 @@ class MainWindow(QMainWindow):
         self.media_page.open_folder_requested.connect(self._open_media_folder)
         self.media_page.delete_record_requested.connect(self._delete_media_record)
         self.media_page.delete_file_requested.connect(self._delete_media_file)
+        self.transfer_page.send_requested.connect(self._do_send_from_page)
+        self.transfer_page.pull_requested.connect(self._do_pull_from_page)
+        self.transfer_page.browse_remote_dir_requested.connect(self._open_phone_dir_picker)
+        self.transfer_page.browse_remote_files_requested.connect(self._open_phone_file_browser)
 
     def _setup_log_bridge(self) -> None:
         self.log_emitter = LogEmitter()
@@ -350,6 +359,7 @@ class MainWindow(QMainWindow):
         self.current_devices = current
         self.device_page.set_devices(devices)
         self.overview_page.set_device_cards(devices, self.cast_states)
+        self.transfer_page.set_devices(devices)
 
         if removed:
             for serial in removed:
@@ -1271,17 +1281,11 @@ class MainWindow(QMainWindow):
 
     # ---- 文件传输对话框 ---------------------------------------------
     def open_file_transfer(self, serial: str | None = None) -> None:
-        serial = serial or self._transfer_target_serial()
-        if serial is None:
+        target = serial or self._transfer_target_serial()
+        if target is None:
             self.toast.show_message("没有可用设备，无法传输文件", "error")
             return
-        device = self.current_devices.get(serial)
-        name = f"{device.manufacturer} {device.model}".strip() if device else serial
-        dialog = FileTransferDialog(name, self)
-        dialog.push_requested.connect(self._push_local_files)
-        dialog.pull_requested.connect(lambda payload: self._pull_remote_path(payload, dialog))
-        self._transfer_dialog = dialog
-        dialog.show()
+        self.show_transfer_page(target)
 
     def _pull_remote_path(self, payload: str, dialog=None) -> None:
         serial = self._transfer_target_serial()
@@ -1372,6 +1376,122 @@ class MainWindow(QMainWindow):
         else:
             super().dropEvent(event)
 
+    def _open_phone_dir_picker(self, serial: str) -> None:
+        dialog = PhoneDirPickerDialog(
+            self.file_transfer,
+            serial,
+            self.transfer_page.remote_edit.text(),
+            self,
+        )
+        if dialog.exec() and dialog.selected_dir:
+            self.transfer_page.set_remote_dir(dialog.selected_dir)
+
+    def _open_phone_file_browser(self, serial: str) -> None:
+        device = self.current_devices.get(serial)
+        name = f"{device.manufacturer} {device.model}".strip() if device else serial
+        dialog = PhoneFileBrowserDialog(
+            self.file_transfer,
+            serial,
+            name,
+            self,
+        )
+        if dialog.exec() and dialog.selected_files:
+            self.transfer_page.add_remote_files(dialog.selected_files)
+
+    def _do_send_from_page(self, serial: str, files: list, remote_dir: str) -> None:
+        valid = [f for f in files if Path(f).is_file()]
+        if not valid:
+            self.transfer_page.set_busy(False)
+            self.transfer_page.set_idle("没有可发送的文件")
+            return
+        self.status_bar.set_message(f"正在发送 {len(valid)} 个文件到 {serial} …", "info")
+
+        thread = FilePushThread(self.file_transfer, serial, valid, remote_dir, self)
+        thread.progress.connect(self.transfer_page.update_progress)
+        thread.finished_with_result.connect(self._on_page_push_done)
+        thread.finished.connect(lambda: self._file_threads.discard(thread))
+        self._file_threads.add(thread)
+        thread.start()
+
+    def _do_pull_from_page(self, serial: str, remote: list, local: str) -> None:
+        conflict = self._resolve_pull_conflicts(remote, local)
+        if conflict is None:
+            self.transfer_page.set_busy(False)
+            self.transfer_page.set_idle("已取消取回")
+            return
+        self.status_bar.set_message(f"正在从 {serial} 取回文件 …", "info")
+        thread = FilePullThread(
+            self.file_transfer, serial, remote, local, self, conflict=conflict
+        )
+        thread.progress.connect(self.transfer_page.update_progress)
+        thread.finished_with_result.connect(self._on_page_pull_done)
+        thread.finished.connect(lambda: self._file_threads.discard(thread))
+        self._file_threads.add(thread)
+        thread.start()
+
+    def _on_page_push_done(self, serial: str, result) -> None:
+        self.transfer_page.finish_transfer("sending", result)
+        if result.succeeded > 0:
+            self.toast.show_message(f"已发送 {result.succeeded} 个文件到手机", "success")
+            tone = "warning" if result.failed else "success"
+            self.status_bar.set_message(
+                f"发送完成：成功 {result.succeeded}，失败 {result.failed}", tone
+            )
+        else:
+            detail = "；".join(result.messages[:2]) or "没有文件发送成功"
+            self.toast.show_message(f"发送失败：{detail}", "error")
+            self.status_bar.set_message("文件发送失败", "error")
+
+    def _on_page_pull_done(self, serial: str, result) -> None:
+        self.transfer_page.finish_transfer("receiving", result)
+        if result.succeeded > 0:
+            self.toast.show_message(f"已取回 {result.succeeded} 个文件到电脑", "success")
+            tone = "warning" if result.failed else "success"
+            self.status_bar.set_message(
+                f"取回完成：成功 {result.succeeded}，失败 {result.failed}", tone
+            )
+        else:
+            detail = "；".join(result.messages[:2]) or "没有文件取回成功"
+            self.toast.show_message(f"取回失败：{detail}", "error")
+            self.status_bar.set_message("文件取回失败", "error")
+
+    def _resolve_pull_conflicts(self, remote_paths: list[str], local_dir: str) -> str | None:
+        """同名文件必须明确选择策略，不静默覆盖。"""
+        local = Path(local_dir)
+        names = [Path(path.rstrip("/")).name for path in remote_paths]
+        conflicts = [name for name in names if (local / name).exists()]
+        duplicate_names = len(names) != len(set(names))
+        if not conflicts and not duplicate_names:
+            return "overwrite"
+
+        box = QMessageBox(self)
+        box.setWindowTitle("处理同名文件")
+        box.setIcon(QMessageBox.Warning)
+        conflict_text = "、".join(conflicts[:4])
+        if len(conflicts) > 4:
+            conflict_text += " 等"
+        box.setText("目标电脑目录中已有同名文件")
+        detail = ""
+        if conflicts:
+            detail += f"冲突文件：{conflict_text}\n"
+        if duplicate_names:
+            detail += "本次选取中也包含来自不同手机目录的同名文件。\n"
+        box.setInformativeText(detail + "请选择本次取回的统一处理方式。")
+        rename_btn = box.addButton("自动重命名", QMessageBox.AcceptRole)
+        overwrite_btn = box.addButton("覆盖", QMessageBox.DestructiveRole)
+        skip_btn = box.addButton("跳过同名", QMessageBox.ActionRole)
+        cancel_btn = box.addButton("取消", QMessageBox.RejectRole)
+        box.setDefaultButton(rename_btn)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is cancel_btn:
+            return None
+        if clicked is overwrite_btn:
+            return "overwrite"
+        if clicked is skip_btn:
+            return "skip"
+        return "rename"
+
     def _play_content_transition(self) -> None:
         """页面内容淡入 + 轻微右移回归；可被动画开关关闭。"""
         if not self.animations_enabled or self.animation_scale <= 0:
@@ -1421,6 +1541,8 @@ class MainWindow(QMainWindow):
             self.show_sessions_page()
         elif key == "media":
             self.show_media_page()
+        elif key == "transfer":
+            self.show_transfer_page()
         elif key == "cast":
             self.show_cast_settings_page()
         elif key == "guide":
@@ -1449,6 +1571,16 @@ class MainWindow(QMainWindow):
         self.sidebar.set_active("home")
         self.header.set_context("首页")
         self.status_bar.set_message("首页")
+
+    def show_transfer_page(self, serial: str | None = None) -> None:
+        self.detail_serial = serial
+        self.transfer_page.set_devices(list(self.current_devices.values()))
+        self.transfer_page.set_serial(serial or self._transfer_target_serial())
+        self.stack.setCurrentWidget(self.transfer_page)
+        self.header.settings_button.setEnabled(True)
+        self.sidebar.set_active("transfer")
+        self.header.set_context("文件传输")
+        self.status_bar.set_message("文件传输")
 
     def show_media_page(self) -> None:
         self.detail_serial = None
@@ -1658,6 +1790,10 @@ class MainWindow(QMainWindow):
                 thread.wait(500)
         for thread in list(self._control_threads.values()) + list(self._screen_threads.values()):
             if thread.isRunning() and not thread.wait(1500):
+                thread.quit()
+                thread.wait(500)
+        for thread in list(self._file_threads):
+            if thread.isRunning() and not thread.wait(2000):
                 thread.quit()
                 thread.wait(500)
 

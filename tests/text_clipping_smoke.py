@@ -24,6 +24,7 @@ from ui.pages.log_page import LogPage
 from ui.pages.media_page import MediaPage
 from ui.pages.overview_page import OverviewPage
 from ui.pages.sessions_page import SessionsPage
+from ui.pages.transfer_page import TransferPage
 from utils.config_manager import ConfigManager
 
 
@@ -97,5 +98,6 @@ settings_page = __import__("ui.pages.settings_page", fromlist=["SettingsPage"]).
 settings_page.load(cfg.settings)
 check("settings", settings_page)
 check("cast", CastSettingsPage())
+check("transfer", TransferPage())
 
 print("text clipping smoke passed")

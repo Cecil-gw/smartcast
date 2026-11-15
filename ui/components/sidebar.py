@@ -18,6 +18,7 @@ class Sidebar(QWidget):
         ("cast", "投屏设置", "screen"),
         ("guide", "使用指南", "help"),
         ("media", "媒体管理", "folder"),
+        ("transfer", "文件传输", "export"),
         ("logs", "日志", "list"),
         ("settings", "设置", "settings"),
     )

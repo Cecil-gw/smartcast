@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert window.base_scan_interval == 5
     assert window.casting_scan_interval == 20
     assert window.auto_scan_enabled is False
-    assert config.settings["render_driver"] == "opengl"
+    assert config.settings["render_driver"] == "direct3d"
 
     window.current_devices["serial"] = DeviceInfo("serial", "device")
     window.apply_default_parameters({

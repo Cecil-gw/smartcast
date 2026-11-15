@@ -38,7 +38,10 @@ def make_png(path: Path, width: int = 80, height: int = 45) -> None:
 
 class BackgroundConfigTests(unittest.TestCase):
     def test_page_mapping_has_all_required_pages(self) -> None:
-        required = {"home", "devices", "casting", "control", "media", "cast_settings", "settings", "logs"}
+        required = {
+            "home", "devices", "casting", "control", "media",
+            "transfer", "cast_settings", "settings", "logs",
+        }
         self.assertEqual(required, set(BACKGROUND_SPECS))
 
     def test_each_spec_points_to_its_own_directory(self) -> None:
@@ -51,6 +54,8 @@ class BackgroundConfigTests(unittest.TestCase):
             self.assertIn(spec.mode, valid)
             self.assertGreaterEqual(spec.opacity, 0.0)
             self.assertLessEqual(spec.opacity, 1.0)
+            self.assertGreaterEqual(spec.scale, 0.5)
+            self.assertLessEqual(spec.scale, 2.0)
 
     def test_unknown_page_returns_none(self) -> None:
         app = QApplication.instance() or QApplication([])
