@@ -1,7 +1,7 @@
 ; SmartCast Windows 安装包脚本 (Inno Setup 7)
 
 #define MyAppName "SmartCast"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "SmartCast"
 #define MyAppExeName "SmartCast.exe"
 

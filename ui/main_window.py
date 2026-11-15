@@ -53,6 +53,8 @@ from core.file_transfer import FileTransferManager
 from core.media_manager import MediaManager
 from core.parameter_optimizer import auto_tune
 from core.scrcpy_manager import ScrcpyManager
+from core.update_manager import UpdateManager
+from core.version import APP_VERSION, UPDATE_RELEASE_URL
 from ui.components.sidebar import Sidebar
 from ui.components.cast_toolbar import CastToolBar
 from ui.components.title_bar import TitleBar
@@ -86,6 +88,7 @@ from workers.file_transfer_worker import FilePullThread, FilePushThread
 from workers.media_worker import RecordControlThread, ScreenshotThread
 from workers.screen_worker import ScreenCommandThread
 from workers.tool_check_worker import ToolCheckThread
+from workers.update_worker import UpdateCheckThread
 
 
 class _NullHeaderBar(QObject):
@@ -145,6 +148,10 @@ class MainWindow(QMainWindow):
         self._control_threads: dict[str, ControlCommandThread] = {}
         self._network_dialog: NetworkConnectDialog | None = None
         self._network_threads: set = set()
+        self.update_manager = UpdateManager(APP_VERSION)
+        self._update_threads: set = set()
+        self._available_update = None
+        self._update_check_in_progress = False
         self.worker = DeviceWorker(self.adb, self.base_scan_interval)
         self.worker.enabled = self.auto_scan_enabled
         self.device_thread = QThread(self)
@@ -177,6 +184,7 @@ class MainWindow(QMainWindow):
         if app is not None:
             app.installEventFilter(self)
         self._setup_tray()
+        self._setup_update_checker()
         self.logger.info("SmartCast UI ready")
 
     def _build_ui(self) -> None:
@@ -315,6 +323,8 @@ class MainWindow(QMainWindow):
         self.settings_page.reset_requested.connect(self.reset_settings)
         self.settings_page.detect_adb_requested.connect(lambda path: self.check_tool("adb", path, notify=True))
         self.settings_page.detect_scrcpy_requested.connect(lambda path: self.check_tool("scrcpy", path, notify=True))
+        self.settings_page.update_check_requested.connect(lambda: self.check_for_updates(manual=True))
+        self.settings_page.update_download_requested.connect(self.open_update_download)
 
         self.detail_page.back_requested.connect(self.show_device_page)
         self.detail_page.start_requested.connect(self.start_cast)
@@ -1564,6 +1574,91 @@ class MainWindow(QMainWindow):
         self.check_tool("adb", self.config.settings.get("adb_path", ""), notify=False)
         self.check_tool("scrcpy", self.config.settings.get("scrcpy_path", ""), notify=False)
 
+    def _setup_update_checker(self) -> None:
+        self._update_check_timer = QTimer(self)
+        self._update_check_timer.setInterval(6 * 60 * 60 * 1000)
+        self._update_check_timer.timeout.connect(self._auto_check_updates)
+        if self.config.settings.get("auto_update_check", True):
+            self._update_check_timer.start()
+            QTimer.singleShot(7000, self._auto_check_updates)
+
+    def _auto_check_updates(self) -> None:
+        if not shiboken6.isValid(self):
+            return
+        if not self.config.settings.get("auto_update_check", True):
+            return
+        self.check_for_updates(manual=False)
+
+    def check_for_updates(self, manual: bool = False) -> None:
+        if not shiboken6.isValid(self):
+            return
+        if self._update_check_in_progress:
+            if manual:
+                self.settings_page.set_update_status("正在检查更新，请稍候…", "muted")
+            return
+        self._update_check_in_progress = True
+        if manual or (
+            shiboken6.isValid(self.stack)
+            and self.stack.currentWidget() is self.settings_page
+        ):
+            self.settings_page.set_update_busy(True)
+        thread = UpdateCheckThread(self.update_manager, self)
+        thread.finished_with_result.connect(
+            lambda info, error: self._on_update_checked(info, error, manual)
+        )
+        thread.finished.connect(lambda: self._finish_update_thread(thread))
+        self._update_threads.add(thread)
+        thread.start()
+
+    def _finish_update_thread(self, thread) -> None:
+        self._update_threads.discard(thread)
+        self._update_check_in_progress = False
+        self.settings_page.set_update_busy(False)
+
+    def _on_update_checked(self, info, error: str, manual: bool) -> None:
+        if error:
+            self.settings_page.set_update_status(f"检查更新失败：{error}", "error")
+            if manual:
+                self.toast.show_message("检查更新失败，请稍后重试", "error")
+            return
+        if info is None:
+            self._available_update = None
+            self.settings_page.clear_update_available()
+            self.settings_page.set_update_status(
+                f"当前已是最新版本 v{APP_VERSION}", "success"
+            )
+            if manual:
+                self.toast.show_message("当前已是最新版本", "success")
+            return
+
+        self._available_update = info
+        self.settings_page.set_update_available(info)
+        self.status_bar.set_message(f"发现新版本 v{info.version}", "success")
+        self.toast.show_message(f"发现新版本 v{info.version}，可在设置中下载", "success", 5000)
+        if hasattr(self, "tray") and not manual:
+            self.tray.showMessage(
+                "SmartCast 有可用更新",
+                f"新版本 v{info.version} 已发布，可在设置页打开下载。",
+                QSystemTrayIcon.Information,
+                5000,
+            )
+        if manual:
+            notes = info.notes[:1800] if info.notes else "暂无详细更新说明。"
+            box = QMessageBox(self)
+            box.setWindowTitle("发现新版本")
+            box.setIcon(QMessageBox.Information)
+            box.setText(f"SmartCast v{info.version} 已发布")
+            box.setInformativeText(notes)
+            download_btn = box.addButton("打开下载页", QMessageBox.AcceptRole)
+            box.addButton("稍后", QMessageBox.RejectRole)
+            box.exec()
+            if box.clickedButton() is download_btn:
+                self.open_update_download(info.installer_url or info.html_url)
+
+    def open_update_download(self, url: str) -> None:
+        target = url or UPDATE_RELEASE_URL
+        QDesktopServices.openUrl(QUrl(target))
+
     def show_home_page(self) -> None:
         self.detail_serial = None
         self.stack.setCurrentWidget(self.overview_page)
@@ -1649,6 +1744,12 @@ class MainWindow(QMainWindow):
         self.base_scan_interval = int(self.config.settings["scan_interval"])
         self.casting_scan_interval = int(self.config.settings["casting_scan_interval"])
         self.auto_scan_enabled = bool(self.config.settings["auto_scan"])
+        auto_update_enabled = bool(self.config.settings.get("auto_update_check", True))
+        if hasattr(self, "_update_check_timer"):
+            if auto_update_enabled:
+                self._update_check_timer.start()
+            else:
+                self._update_check_timer.stop()
         self.animations_enabled = bool(self.config.settings.get("animations_enabled", True))
         self.animation_scale = float(self.config.settings.get("animation_duration_scale", 1.0))
         self.device_page.set_auto_scan(self.auto_scan_enabled, self.base_scan_interval)
@@ -1794,6 +1895,10 @@ class MainWindow(QMainWindow):
                 thread.wait(500)
         for thread in list(self._file_threads):
             if thread.isRunning() and not thread.wait(2000):
+                thread.quit()
+                thread.wait(500)
+        for thread in list(self._update_threads):
+            if thread.isRunning() and not thread.wait(1500):
                 thread.quit()
                 thread.wait(500)
 

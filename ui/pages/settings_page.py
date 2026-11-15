@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from core.device_info import DeviceInfo
 from core.parameter_optimizer import recommend_bitrate
+from core.version import APP_VERSION
 from ui.components.common import StatusDot, repolish
 from ui.components.section import SettingsSection
 from ui.components.toggle import ToggleSwitch
@@ -34,6 +35,8 @@ class SettingsPage(QWidget):
     open_logs_requested = Signal()
     clear_logs_requested = Signal()
     export_logs_requested = Signal()
+    update_check_requested = Signal()
+    update_download_requested = Signal(str)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -81,6 +84,7 @@ class SettingsPage(QWidget):
         content_layout.addWidget(self._build_scrcpy_section())
         content_layout.addWidget(self._build_parameters_section())
         content_layout.addWidget(self._build_scan_section())
+        content_layout.addWidget(self._build_update_section())
         content_layout.addStretch(1)
         center.addWidget(content, 1)
         center.addStretch(1)
@@ -317,6 +321,56 @@ class SettingsPage(QWidget):
         section.body.addWidget(self.log_view)
         return section
 
+    def _build_update_section(self) -> QWidget:
+        section = SettingsSection(
+            "软件更新",
+            "自动检查 GitHub Releases，只提示更新，不会静默替换正在运行的程序。",
+            "refresh",
+        )
+        version_row = QHBoxLayout()
+        version_label = QLabel(f"当前版本：v{APP_VERSION}")
+        version_label.setObjectName("InfoValue")
+        version_row.addWidget(version_label)
+        version_row.addStretch()
+        self.update_check_button = QPushButton("检查更新")
+        self.update_check_button.setIcon(icon("refresh", COLORS["muted"], 14))
+        self.update_check_button.setIconSize(QSize(14, 14))
+        self.update_check_button.setCursor(Qt.PointingHandCursor)
+        self.update_check_button.clicked.connect(self.update_check_requested.emit)
+        version_row.addWidget(self.update_check_button)
+        section.body.addLayout(version_row)
+
+        self.update_status = QLabel("尚未检查更新")
+        self.update_status.setObjectName("StatusMessage")
+        self.update_status.setWordWrap(True)
+        section.body.addWidget(self.update_status)
+
+        self.update_download_button = QPushButton("打开更新下载页")
+        self.update_download_button.setObjectName("PrimaryButton")
+        self.update_download_button.setIcon(icon("export", "#FFFFFF", 14))
+        self.update_download_button.setIconSize(QSize(14, 14))
+        self.update_download_button.setCursor(Qt.PointingHandCursor)
+        self.update_download_button.setVisible(False)
+        self.update_download_button.clicked.connect(self._emit_update_download)
+        section.body.addWidget(self.update_download_button)
+
+        auto_row = QHBoxLayout()
+        auto_column = QVBoxLayout()
+        auto_column.setSpacing(2)
+        auto_title = QLabel("启动后自动检查更新")
+        auto_title.setObjectName("InfoValue")
+        auto_hint = QLabel("默认开启；检查在后台线程执行，不阻塞设备扫描和投屏")
+        auto_hint.setObjectName("Caption")
+        auto_column.addWidget(auto_title)
+        auto_hint.setWordWrap(True)
+        auto_column.addWidget(auto_hint)
+        self.auto_update_check = ToggleSwitch(True)
+        auto_row.addLayout(auto_column, 1)
+        auto_row.addWidget(self.auto_update_check, 0, Qt.AlignVCenter)
+        section.body.addLayout(auto_row)
+        self._update_url = ""
+        return section
+
     def load(self, settings: dict) -> None:
         self.adb_edit.setText(settings.get("adb_path", ""))
         self.scrcpy_edit.setText(settings.get("scrcpy_path", ""))
@@ -331,6 +385,7 @@ class SettingsPage(QWidget):
         self.bitrate.setValue(int(defaults.get("bitrate_mbps", 8)))
         self.audio.setChecked(bool(defaults.get("audio", True)))
         self.auto_scan.setChecked(bool(settings.get("auto_scan", True)))
+        self.auto_update_check.setChecked(bool(settings.get("auto_update_check", True)))
         self.idle_interval.setValue(int(settings.get("scan_interval", 2)))
         self.casting_interval.setValue(int(settings.get("casting_scan_interval", 0)))
         self.footer_status.setText("")
@@ -393,6 +448,7 @@ class SettingsPage(QWidget):
             "scan_interval": self.idle_interval.value(),
             "casting_scan_interval": self.casting_interval.value(),
             "auto_scan": self.auto_scan.isChecked(),
+            "auto_update_check": self.auto_update_check.isChecked(),
             "render_driver": self.render_driver.currentData(),
             "default_parameters": {
                 "video_codec": self.codec.currentData(),
@@ -434,6 +490,33 @@ class SettingsPage(QWidget):
         self.footer_status.setText(text)
         self.footer_status.setProperty("tone", "muted")
         repolish(self.footer_status)
+
+    def set_update_busy(self, busy: bool) -> None:
+        self.update_check_button.setEnabled(not busy)
+        self.update_check_button.setText("检查中…" if busy else "检查更新")
+        if busy:
+            self.set_update_status("正在连接 GitHub Releases…", "muted")
+
+    def set_update_status(self, text: str, tone: str = "muted") -> None:
+        self.update_status.setText(text)
+        self.update_status.setProperty("tone", tone)
+        repolish(self.update_status)
+
+    def set_update_available(self, info) -> None:
+        self._update_url = info.installer_url or info.html_url
+        self.set_update_status(
+            f"发现新版本 v{info.version}。当前版本 v{APP_VERSION}，可打开下载页安装更新。",
+            "success",
+        )
+        self.update_download_button.setVisible(bool(self._update_url))
+
+    def clear_update_available(self) -> None:
+        self._update_url = ""
+        self.update_download_button.setVisible(False)
+
+    def _emit_update_download(self) -> None:
+        if self._update_url:
+            self.update_download_requested.emit(self._update_url)
 
     def append_log(self, line: str) -> None:
         self._log_lines.append(line)

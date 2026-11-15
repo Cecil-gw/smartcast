@@ -497,6 +497,7 @@ class RecentAddressConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             config = ConfigManager(Path(tmp))
             self.assertEqual(config.settings["recent_network_addresses"], [])
+            self.assertTrue(config.settings["auto_update_check"])
 
     def test_old_config_files_gain_recent_addresses(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -52,6 +52,7 @@ class ConfigManager:
             "scan_interval": 2,
             "casting_scan_interval": 0,
             "auto_scan": True,
+            "auto_update_check": True,
             "render_driver": "direct3d",
             "theme": "light",
             "default_parameters": {
@@ -81,6 +82,7 @@ class ConfigManager:
         except (TypeError, ValueError):
             self.settings["casting_scan_interval"] = 0
         self.settings["auto_scan"] = bool(self.settings.get("auto_scan", True))
+        self.settings["auto_update_check"] = bool(self.settings.get("auto_update_check", True))
         self.settings["background_enabled"] = bool(self.settings.get("background_enabled", True))
         try:
             self.settings["background_opacity"] = max(0.0, min(1.0, float(self.settings.get("background_opacity", 1.0))))
