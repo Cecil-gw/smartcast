@@ -148,3 +148,55 @@ def auto_tune(device: DeviceInfo, resolution: str, fps: int) -> AutoTuning:
         reasons.append(f"帧率 {fps} → 60")
 
     return AutoTuning(tuned_resolution, tuned_fps, "、".join(reasons) if reasons else "")
+
+
+@dataclass(frozen=True)
+class EffectiveCastParams:
+    """启动投屏时实际生效的参数（存储配置保持不变）。"""
+
+    resolution: str
+    fps: int
+    bitrate_mbps: int
+    reason: str = ""
+    bitrate_auto_raised: bool = False
+
+
+def effective_cast_parameters(
+    device: DeviceInfo,
+    candidates: list[CodecCandidate] | None,
+    parameters: dict,
+    selected_codec: str = "auto",
+) -> EffectiveCastParams:
+    """计算一次投屏真正使用的参数：分辨率/帧率收敛 + 码率质量下限。
+
+    低码率（如默认 8 Mbps）叠加不限帧率会让画面长时间模糊；
+    这里只在启动时抬高实际使用的码率，不回写 settings.json / devices.json。
+    """
+    raw_resolution = str(parameters.get("resolution", "original"))
+    raw_fps = int(parameters.get("fps", 0))
+    stored_bitrate = max(8, min(128, int(parameters.get("bitrate_mbps", 8))))
+    tuning = auto_tune(device, raw_resolution, raw_fps)
+
+    reasons: list[str] = []
+    if tuning.reason:
+        reasons.append(tuning.reason)
+
+    bitrate = stored_bitrate
+    raised = False
+    recommendation = recommend_bitrate(
+        device, candidates, (selected_codec or "auto"), tuning.resolution
+    )
+    if recommendation is not None and recommendation.mbps > bitrate:
+        bitrate = recommendation.mbps
+        raised = True
+        reasons.append(
+            f"码率提升至 {bitrate} Mbps（原 {stored_bitrate}，避免低码率长时间模糊）"
+        )
+
+    return EffectiveCastParams(
+        resolution=tuning.resolution,
+        fps=tuning.fps,
+        bitrate_mbps=bitrate,
+        reason="、".join(reasons),
+        bitrate_auto_raised=raised,
+    )

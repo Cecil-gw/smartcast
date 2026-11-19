@@ -3,6 +3,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.wintypes
 import logging
+import os
 import shutil
 import sys
 from datetime import datetime
@@ -51,7 +52,7 @@ from core.device_info import DeviceInfo
 from core.encoder_detector import EncoderDetector
 from core.file_transfer import FileTransferManager
 from core.media_manager import MediaManager
-from core.parameter_optimizer import auto_tune
+from core.parameter_optimizer import effective_cast_parameters
 from core.scrcpy_manager import ScrcpyManager
 from core.update_manager import UpdateManager
 from core.version import APP_VERSION, UPDATE_RELEASE_URL
@@ -506,18 +507,15 @@ class MainWindow(QMainWindow):
             self.status_bar.set_message("当前设备不支持所选编码格式", "error")
             self.toast.show_message("当前设备不支持所选编码格式，请更换编码器", "error")
             return
-        resolution = str(parameters.get("resolution", "original")).lower().replace("p", "")
-        fps_value = int(parameters.get("fps", 0))
-        tuning = auto_tune(device, resolution, fps_value)
-        if tuning.reason:
-            self.logger.info("自动匹配投屏参数：%s", tuning.reason)
-        resolution, fps_value = tuning.resolution, tuning.fps
+        effective = effective_cast_parameters(device, candidates, parameters, selected.codec)
+        if effective.reason:
+            self.logger.info("自动匹配投屏参数：%s", effective.reason)
         ok = self.scrcpy.start(
             device,
             selected.codec,
-            resolution,
-            int(parameters.get("fps", 0)),
-            int(parameters.get("bitrate_mbps", 8)),
+            effective.resolution,
+            effective.fps,
+            effective.bitrate_mbps,
             bool(parameters.get("audio", True)),
         )
         if not ok:
@@ -693,18 +691,15 @@ class MainWindow(QMainWindow):
         if selected is None:
             self.toast.show_message("当前设备不支持可用编码格式", "error")
             return
-        resolution = str(parameters.get("resolution", "original")).lower().replace("p", "")
-        fps_value = int(parameters.get("fps", 0))
-        tuning = auto_tune(device, resolution, fps_value)
-        if tuning.reason:
-            self.logger.info("自动匹配投屏参数：%s", tuning.reason)
-        resolution, fps_value = tuning.resolution, tuning.fps
+        effective = effective_cast_parameters(device, candidates, parameters, selected.codec)
+        if effective.reason:
+            self.logger.info("自动匹配投屏参数：%s", effective.reason)
         ok = self.scrcpy.start(
             device,
             selected.codec,
-            resolution,
-            int(parameters.get("fps", 0)),
-            int(parameters.get("bitrate_mbps", 8)),
+            effective.resolution,
+            effective.fps,
+            effective.bitrate_mbps,
             bool(parameters.get("audio", True)),
             turn_screen_off=True,
         )
@@ -1578,6 +1573,8 @@ class MainWindow(QMainWindow):
         self._update_check_timer = QTimer(self)
         self._update_check_timer.setInterval(6 * 60 * 60 * 1000)
         self._update_check_timer.timeout.connect(self._auto_check_updates)
+        if os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen":
+            return
         if self.config.settings.get("auto_update_check", True):
             self._update_check_timer.start()
             QTimer.singleShot(7000, self._auto_check_updates)

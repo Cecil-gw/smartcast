@@ -149,6 +149,94 @@ class AutoTuneTests(unittest.TestCase):
         self.assertIn("60", tuning.reason)
 
 
+
+class EffectiveCastParamsTests(unittest.TestCase):
+    """启动时实际参数：帧率收敛 + 码率质量下限（存储配置不变）。"""
+
+    def test_low_bitrate_raised_and_unlimited_fps_capped(self):
+        from core.encoder_detector import CodecCandidate
+        from core.parameter_optimizer import effective_cast_parameters
+
+        device = DeviceInfo("S", "device", resolution="720x1600", density="420")
+        candidates = [
+            CodecCandidate("H.265", "c2.mtk.hevc.encoder", True, 12),
+            CodecCandidate("H.264", "c2.mtk.avc.encoder", True, 11),
+        ]
+        params = effective_cast_parameters(
+            device, candidates,
+            {"resolution": "original", "fps": 0, "bitrate_mbps": 8},
+            "H.265",
+        )
+        self.assertEqual(params.resolution, "original")
+        self.assertEqual(params.fps, 60)
+        self.assertEqual(params.bitrate_mbps, 12)
+        self.assertTrue(params.bitrate_auto_raised)
+        self.assertIn("12", params.reason)
+
+    def test_explicit_high_bitrate_kept(self):
+        from core.encoder_detector import CodecCandidate
+        from core.parameter_optimizer import effective_cast_parameters
+
+        device = DeviceInfo("S", "device", resolution="1080x2400", density="480")
+        candidates = [CodecCandidate("H.264", "c2.qti.avc.encoder", True, 11)]
+        params = effective_cast_parameters(
+            device, candidates,
+            {"resolution": "original", "fps": 60, "bitrate_mbps": 32},
+            "H.264",
+        )
+        self.assertEqual(params.bitrate_mbps, 32)
+        self.assertFalse(params.bitrate_auto_raised)
+        self.assertEqual(params.fps, 60)
+
+    def test_4k_auto_resolution_capped_and_bitrate_recommended(self):
+        from core.encoder_detector import CodecCandidate
+        from core.parameter_optimizer import effective_cast_parameters
+
+        device = DeviceInfo("S", "device", resolution="1440x3200", density="560")
+        candidates = [CodecCandidate("H.265", "c2.qti.hevc.encoder", True, 12)]
+        params = effective_cast_parameters(
+            device, candidates,
+            {"resolution": "auto", "fps": 0, "bitrate_mbps": 8},
+            "H.265",
+        )
+        self.assertEqual(params.resolution, "1920")
+        self.assertEqual(params.fps, 60)
+        self.assertEqual(params.bitrate_mbps, 16)
+
+    def test_software_codec_never_exceeds_recommendation(self):
+        from core.encoder_detector import CodecCandidate
+        from core.parameter_optimizer import effective_cast_parameters
+
+        device = DeviceInfo("S", "device", resolution="720x1600", density="420")
+        candidates = [CodecCandidate("H.264", "c2.android.avc.encoder", False, 1)]
+        params = effective_cast_parameters(
+            device, candidates,
+            {"resolution": "original", "fps": 0, "bitrate_mbps": 8},
+            "H.264",
+        )
+        self.assertEqual(params.bitrate_mbps, 8)
+        self.assertFalse(params.bitrate_auto_raised)
+        self.assertEqual(params.fps, 60)
+
+
+class ScrcpyCommandTests(unittest.TestCase):
+    def test_command_uses_tuned_fps_and_bitrate(self):
+        import os
+
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+
+        self.app = QApplication.instance() or QApplication([])
+        from core.scrcpy_manager import ScrcpyManager
+
+        manager = ScrcpyManager()
+        command = manager.build_command("S1", "H.265", "original", 60, 12)
+        self.assertIn("--max-fps", command)
+        self.assertIn("60", command)
+        self.assertIn("--video-bit-rate", command)
+        self.assertIn("12M", command)
+        self.assertNotIn("--max-size", command)
+
 if __name__ == "__main__":
     unittest.main()
 
