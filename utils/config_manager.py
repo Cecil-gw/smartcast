@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import copy
 import json
 from pathlib import Path
@@ -53,7 +55,7 @@ class ConfigManager:
             "casting_scan_interval": 0,
             "auto_scan": True,
             "auto_update_check": True,
-            "render_driver": "direct3d",
+            "render_driver": "opengl",
             "theme": "light",
             "default_parameters": {
                 "video_codec": "auto",
@@ -115,9 +117,9 @@ class ConfigManager:
         self.settings["recent_network_addresses"] = [
             text.strip() for text in recent if isinstance(text, str) and text.strip()
         ]
-        render_driver = str(self.settings.get("render_driver", "direct3d")).lower()
+        render_driver = str(self.settings.get("render_driver", "opengl")).lower()
         if render_driver not in {"opengl", "auto", "direct3d", "software"}:
-            render_driver = "direct3d"
+            render_driver = "opengl"
         self.settings["render_driver"] = render_driver
         theme = str(self.settings.get("theme", "light")).lower()
         if theme != "light":
@@ -146,6 +148,14 @@ class ConfigManager:
             normalized["fps"] = 0
         try:
             normalized["bitrate_mbps"] = max(1, int(normalized.get("bitrate_mbps", 8)))
+            vd = str(normalized.get("virtual_display", "") or "").strip().lower()
+            if vd and not re.match(r"^(\d{2,5})x(\d{2,5})(/(\d{2,4}))?$", vd):
+                vd = ""
+            normalized["virtual_display"] = vd
+            vd_app = str(normalized.get("virtual_display_app", "") or "").strip()
+            if vd_app and not re.match(r"^[A-Za-z][A-Za-z0-9_.]{1,200}$", vd_app):
+                vd_app = ""
+            normalized["virtual_display_app"] = vd_app
         except (TypeError, ValueError):
             normalized["bitrate_mbps"] = 8
         normalized["audio"] = bool(normalized.get("audio", True))

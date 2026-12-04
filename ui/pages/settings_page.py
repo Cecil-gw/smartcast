@@ -242,6 +242,40 @@ class SettingsPage(QWidget):
         audio_row.addLayout(audio_column, 1)
         audio_row.addWidget(self.audio, 0, Qt.AlignVCenter)
         section.body.addLayout(audio_row)
+        # 超清虚拟显示器：按目标分辨率重新渲染，放大窗口依然锐利
+        vd_row = QHBoxLayout()
+        vd_row.setSpacing(8)
+        vd_column = QVBoxLayout()
+        vd_column.setSpacing(2)
+        vd_title = QLabel("超清虚拟显示器")
+        vd_title.setObjectName("InfoValue")
+        vd_column.addWidget(vd_title)
+        self.vd_enable = ToggleSwitch(False)
+        self.vd_resolution = QComboBox()
+        for item in ("1920x1080", "2560x1440", "3840x2160"):
+            self.vd_resolution.addItem(item)
+        self.vd_dpi = QSpinBox()
+        self.vd_dpi.setRange(0, 640)
+        self.vd_dpi.setSuffix(" dpi")
+        self.vd_dpi.setValue(420)
+        vd_row.addWidget(self.vd_enable, 0, Qt.AlignVCenter)
+        vd_row.addWidget(self.vd_resolution, 0)
+        vd_row.addWidget(QLabel("密度"), 0)
+        vd_row.addWidget(self.vd_dpi, 0)
+        vd_row.addStretch(1)
+        section.body.addLayout(vd_row)
+        self.vd_app = QLineEdit()
+        self.vd_app.setPlaceholderText("投屏黑屏时填应用包名，如 com.android.settings；留空用桌面")
+        section.body.addWidget(self.vd_app)
+        vd_hint = QLabel("放大窗口发糊时开启：设备按所选分辨率重新渲染画面（Android 10+）。若投屏黑屏（ColorOS/realme UI 桌面不支持副屏），填入任意应用包名即可。")
+        vd_hint.setObjectName("Caption")
+        vd_hint.setWordWrap(True)
+        section.body.addWidget(vd_hint)
+        self._sync_vd_enabled()
+        self.vd_enable.toggled.connect(self._sync_vd_enabled)
+        self.vd_app.textChanged.connect(
+            lambda value: self.vd_enable.setChecked(bool(value.strip()))
+        )
         hint = QLabel("自动编码会根据每台设备自己的检测结果选择，不会复用其他设备的编码器。")
         hint.setObjectName("Caption")
         hint.setWordWrap(True)
@@ -384,6 +418,12 @@ class SettingsPage(QWidget):
         self._set_combo_data(self.fps, int(defaults.get("fps", 0)))
         self.bitrate.setValue(int(defaults.get("bitrate_mbps", 8)))
         self.audio.setChecked(bool(defaults.get("audio", True)))
+        vd_saved = str(defaults.get("virtual_display", "") or "").split("/")[0].lower()
+        self.vd_enable.setChecked(bool(vd_saved))
+        if vd_saved in {"1920x1080", "2560x1440", "3840x2160"}:
+            self.vd_resolution.setCurrentText(vd_saved)
+        vd_app_saved = str(defaults.get("virtual_display_app", "") or "")
+        self.vd_app.setText(vd_app_saved)
         self.auto_scan.setChecked(bool(settings.get("auto_scan", True)))
         self.auto_update_check.setChecked(bool(settings.get("auto_update_check", True)))
         self.idle_interval.setValue(int(settings.get("scan_interval", 2)))
@@ -441,6 +481,12 @@ class SettingsPage(QWidget):
         if self._recommended_mbps is not None:
             self.bitrate.setValue(self._recommended_mbps)
 
+    def _sync_vd_enabled(self) -> None:
+        enabled = self.vd_enable.isChecked()
+        self.vd_resolution.setEnabled(enabled)
+        self.vd_dpi.setEnabled(enabled)
+        # 包名随时可填，填入内容时自动打开开关
+
     def collect(self) -> dict:
         return {
             "adb_path": self.adb_edit.text().strip(),
@@ -456,6 +502,13 @@ class SettingsPage(QWidget):
                 "fps": int(self.fps.currentData()),
                 "bitrate_mbps": self.bitrate.value(),
                 "audio": self.audio.isChecked(),
+                "virtual_display": (
+                    f"{self.vd_resolution.currentText()}/{self.vd_dpi.value()}"
+                    if self.vd_enable.isChecked() else ""
+                ),
+                "virtual_display_app": (
+                    self.vd_app.text().strip() if self.vd_enable.isChecked() else ""
+                ),
             },
         }
 

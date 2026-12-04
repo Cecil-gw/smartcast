@@ -129,13 +129,15 @@ class AutoTuneTests(unittest.TestCase):
         self.assertEqual(tuning.resolution, "original")
         self.assertEqual(tuning.fps, 60)
 
-    def test_4k_device_capped(self) -> None:
+    def test_native_resolution_always_kept(self) -> None:
         from core.device_info import DeviceInfo
         from core.parameter_optimizer import auto_tune
 
         device = DeviceInfo("S", "device", resolution="1440x3200", density="500")
         tuning = auto_tune(device, "auto", 0)
-        self.assertEqual(tuning.resolution, "1920")
+        # 一切以原生投屏为基准：即使 2K/4K 屏也不再限制分辨率
+        self.assertEqual(tuning.resolution, "original")
+        self.assertIn("1440", tuning.reason)
 
     def test_explicit_values_respected(self) -> None:
         from core.device_info import DeviceInfo
@@ -199,9 +201,10 @@ class EffectiveCastParamsTests(unittest.TestCase):
             {"resolution": "auto", "fps": 0, "bitrate_mbps": 8},
             "H.265",
         )
-        self.assertEqual(params.resolution, "1920")
+        self.assertEqual(params.resolution, "original")
         self.assertEqual(params.fps, 60)
-        self.assertEqual(params.bitrate_mbps, 16)
+        # 原生 1440x3200 ≈ 4.6MP，H.265 硬编按 9.0 系数推荐码率
+        self.assertGreaterEqual(params.bitrate_mbps, 48)
 
     def test_software_codec_never_exceeds_recommendation(self):
         from core.encoder_detector import CodecCandidate

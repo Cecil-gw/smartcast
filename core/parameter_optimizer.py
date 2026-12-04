@@ -124,19 +124,12 @@ def auto_tune(device: DeviceInfo, resolution: str, fps: int) -> AutoTuning:
 
     tuned_resolution = (resolution or "").lower().replace("p", "")
     if tuned_resolution in {"auto", ""}:
+        # 一切以原生投屏为基准：始终按设备原生分辨率抓屏，
+        # 降采样会让放大后的窗口比原始画面更模糊
+        tuned_resolution = "original"
         native = _parse_resolution(device.resolution)
         if native:
-            long_edge = max(native)
-            # 仅在 4K 级别屏幕时限制长边；常见手机保持原生分辨率，
-            # 因为降采样会比原始画面更模糊
-            if long_edge > 2400:
-                tuned_resolution = "1920"
-                reasons.append(f"分辨率上限 1920（原生 {long_edge}）")
-            else:
-                tuned_resolution = "original"
-                reasons.append("保持原始分辨率")
-        else:
-            tuned_resolution = "original"
+            reasons.append(f"保持原生分辨率（{native[0]}×{native[1]}）")
 
     tuned_fps = int(fps or 0)
     if tuned_fps <= 0:
@@ -181,10 +174,17 @@ def effective_cast_parameters(
     if tuning.reason:
         reasons.append(tuning.reason)
 
+    # 虚拟显示器按目标分辨率重新渲染，推荐码率也应按目标分辨率估算
+    bitrate_resolution = tuning.resolution
+    virtual = _normalize_virtual_display(parameters.get("virtual_display", ""))
+    if virtual:
+        bitrate_resolution = _virtual_long_edge(virtual)
+        reasons.append(f"超清虚拟显示器 {virtual}（按目标分辨率重新渲染）")
+
     bitrate = stored_bitrate
     raised = False
     recommendation = recommend_bitrate(
-        device, candidates, (selected_codec or "auto"), tuning.resolution
+        device, candidates, (selected_codec or "auto"), bitrate_resolution
     )
     if recommendation is not None and recommendation.mbps > bitrate:
         bitrate = recommendation.mbps
@@ -200,3 +200,22 @@ def effective_cast_parameters(
         reason="、".join(reasons),
         bitrate_auto_raised=raised,
     )
+
+
+_VIRTUAL_DISPLAY_RE = re.compile(r"^(\d{2,5})x(\d{2,5})(?:/(\d{2,4}))?$")
+
+
+def _normalize_virtual_display(value: object) -> str:
+    """校验虚拟显示器参数，返回 `宽x高[/dpi]` 或空串。"""
+    text = str(value or "").strip().lower()
+    match = _VIRTUAL_DISPLAY_RE.match(text)
+    if not match:
+        return ""
+    width, height, dpi = int(match.group(1)), int(match.group(2)), match.group(3)
+    if width < 480 or height < 480 or width * height > 8_400_000:
+        return ""
+    return f"{width}x{height}/{dpi}" if dpi else f"{width}x{height}"
+
+
+def _virtual_long_edge(virtual: str) -> str:
+    return max(int(part) for part in virtual.split("/")[0].split("x"))

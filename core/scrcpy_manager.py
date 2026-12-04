@@ -54,6 +54,8 @@ class ScrcpyManager(QObject):
         render_driver: str | None = None,
         window_title: str | None = None,
         turn_screen_off: bool = False,
+        virtual_display: str = "",
+        start_app: str = "",
     ) -> list[str]:
         command = ["-s", serial]
         # 电脑端硬件解码（D3D11VA 等）；不可用时自动回退软件解码，
@@ -66,13 +68,25 @@ class ScrcpyManager(QObject):
         command += ["--video-bit-rate", f"{bitrate_mbps}M"]
         if fps > 0:
             command += ["--max-fps", str(fps)]
-        if resolution.isdigit():
+        if resolution.isdigit() and not virtual_display:
+            # 虚拟显示器模式下按目标分辨率重新渲染，不再限制抓屏尺寸
             command += ["--max-size", resolution]
+        if virtual_display:
+            # 超清增强：在设备上创建虚拟显示器按目标分辨率渲染，放大窗口依然锐利
+            # 注意：--new-display 仅支持等号连写形式，空格分隔会被当作多余参数
+            command += [f"--new-display={virtual_display}"]
+        if virtual_display:
+            # ColorOS/realme UI 等桌面不支持在虚拟显示器渲染导致黑屏，
+            # 在新屏上强制启动一个应用即可显示内容；未填包名时兜底系统设置
+            command += [f"--start-app=+{start_app or 'com.android.settings'}"]
         if not audio:
             command += ["--no-audio"]
         driver = self.render_driver if render_driver is None else render_driver
         if driver and driver != "auto":
             command += ["--render-driver", driver]
+        # OpenGL 渲染时禁用 mipmap：窗口小于原生分辨率时会突然发糊
+        if driver in {"opengl", "desktop"}:
+            command += ["--no-mipmaps"]
         if window_title:
             command += ["--window-title", window_title]
         return command
@@ -87,6 +101,8 @@ class ScrcpyManager(QObject):
         audio: bool = True,
         render_driver: str | None = None,
         turn_screen_off: bool = False,
+        virtual_display: str = "",
+        start_app: str = "",
     ) -> bool:
         serial = device.serial
         existing = self.processes.get(serial)
@@ -97,7 +113,7 @@ class ScrcpyManager(QObject):
         driver = render_driver or self.render_driver
         model = device.model if device.model and device.model != "未知" else "SmartCast"
         title = f"{model} · {serial[-4:]}"
-        command = self.build_command(serial, codec, resolution, fps, bitrate_mbps, audio, driver, title, turn_screen_off)
+        command = self.build_command(serial, codec, resolution, fps, bitrate_mbps, audio, driver, title, turn_screen_off, virtual_display, start_app)
         self.logger.info("Starting scrcpy for %s: %s", serial, command)
         self._device_models[serial] = device.model
         self.sessions[serial] = CastSession(
@@ -121,6 +137,8 @@ class ScrcpyManager(QObject):
             "bitrate_mbps": bitrate_mbps,
             "audio": audio,
             "render_driver": driver,
+            "virtual_display": virtual_display,
+            "start_app": start_app,
         }
         process = QProcess(self)
         process.setProcessChannelMode(QProcess.SeparateChannels)

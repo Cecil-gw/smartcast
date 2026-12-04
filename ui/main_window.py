@@ -517,6 +517,8 @@ class MainWindow(QMainWindow):
             effective.fps,
             effective.bitrate_mbps,
             bool(parameters.get("audio", True)),
+            virtual_display=str(parameters.get("virtual_display", "") or ""),
+            start_app=str(parameters.get("virtual_display_app", "") or ""),
         )
         if not ok:
             self._set_cast_state(serial, "error")
@@ -702,6 +704,8 @@ class MainWindow(QMainWindow):
             effective.bitrate_mbps,
             bool(parameters.get("audio", True)),
             turn_screen_off=True,
+            virtual_display=str(parameters.get("virtual_display", "") or ""),
+            start_app=str(parameters.get("virtual_display_app", "") or ""),
         )
         if ok:
             self._set_cast_state(serial, "starting")
@@ -1060,7 +1064,7 @@ class MainWindow(QMainWindow):
         if serial not in self.current_devices:
             return
         config = self.config.device_config(serial)
-        dialog = DeviceSettingsDialog(config["parameters"], self.codecs.get(serial, []), self, device=self.current_devices.get(serial))
+        dialog = DeviceSettingsDialog(config["parameters"], self.codecs.get(serial, []), self, device=self.current_devices.get(serial), scrcpy_path=self.scrcpy.scrcpy_path)
         if not dialog.exec():
             return
         config["parameters"] = dialog.parameters()
