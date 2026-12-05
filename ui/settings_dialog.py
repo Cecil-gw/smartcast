@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
@@ -275,6 +278,13 @@ from workers.app_icon_worker import AppIconThread, cached_icon_path
 from workers.app_list_worker import AppListThread, cache_apps, get_cached_apps
 
 
+def builtin_icon_path(package: str) -> Path | None:
+    """随包内置的常见应用图标（resources/app_icons/<package>.png）。"""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    path = base / "resources" / "app_icons" / f"{package}.png"
+    return path if path.is_file() else None
+
+
 class _AppModel(QAbstractListModel):
     """应用网格数据模型：应用名 / 包名 / 徽章图标。"""
 
@@ -459,6 +469,10 @@ class AppPickerDialog(QDialog):
             cached = cached_icon_path(self._serial, package)
             if cached is not None:
                 model.set_real_icon(package, QIcon(str(cached)))
+                continue
+            builtin = builtin_icon_path(package)
+            if builtin is not None:
+                model.set_real_icon(package, QIcon(str(builtin)))
         self.view.setModel(model)
         if from_cache:
             self.status.setText(f"已使用缓存（{len(apps)} 个应用，10 分钟内有效），可点「重新读取」刷新")

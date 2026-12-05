@@ -13,8 +13,9 @@ a = Analysis(
         # scrcpy 目录里的 adb.exe 与 resources/adb 重复（启动时通过 ADB 环境变量定位），剔除
         ('resources/scrcpy', 'resources/scrcpy'),
         ('resources/assets', 'resources/assets'),
+        ('resources/app_icons', 'resources/app_icons'),
     ],
-    hiddenimports=[],
+    hiddenimports=["pyaxmlparser"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
