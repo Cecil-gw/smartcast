@@ -321,8 +321,6 @@ class _AppModel(QAbstractListModel):
             return label
         if role == self.PackageRole:
             return package
-        if role == self.BadgeRole:
-            return self._badge(label, package)
         if role == Qt.DecorationRole:
             return self._real_icons.get(package) or self._badge(label, package)
         if role == self.BadgeRole:

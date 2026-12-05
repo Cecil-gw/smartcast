@@ -37,3 +37,6 @@ release/SmartCastSetup.exe
 
 # 绿色版压缩包同样走 Releases
 release/SmartCast-Portable.zip
+
+# app icon runtime cache
+cache/

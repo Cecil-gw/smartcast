@@ -8,8 +8,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-from PySide6.QtCore import QThread, Signal
-from PySide6.QtGui import QIcon, QImage, QPixmap
+from PySide6.QtCore import QRect, QThread, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 
 _ICON_NAME_HINTS = ("launcher", "icon", "logo")
 _MAX_ICON_CANDIDATES = 8
@@ -91,6 +91,7 @@ class AppIconThread(QThread):
         if image.isNull():
             self.icon_failed.emit(self.package, "图标资源解码失败")
             return
+        image = normalize_adaptive_icon(image)
         target = cache_dir / f"{self.package}.png"
         image.save(str(target), "PNG")
         self.icon_ready.emit(self.package, QIcon(str(target)))
@@ -137,3 +138,35 @@ class AppIconThread(QThread):
                 if area > best_area:
                     best_image, best_area = data, area
         return best_image
+
+
+def transparent_ratio(image: QImage) -> float:
+    """采样统计全透明像素占比，用于识别自适应图标的前景层。"""
+    w, h = image.width(), image.height()
+    step_x, step_y = max(1, w // 48), max(1, h // 48)
+    total = transparent = 0
+    for y in range(0, h, step_y):
+        for x in range(0, w, step_x):
+            total += 1
+            if image.pixelColor(x, y).alpha() < 10:
+                transparent += 1
+    return transparent / max(1, total)
+
+
+def normalize_adaptive_icon(image: QImage) -> QImage:
+    """前景层（大面积透明）合成到白色圆角底板，还原桌面显示效果。"""
+    if transparent_ratio(image) <= 0.10:
+        return image
+    size = 192
+    canvas = QPixmap(size, size)
+    canvas.fill(Qt.transparent)
+    painter = QPainter(canvas)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setBrush(QColor("#FFFFFF"))
+    painter.setPen(Qt.NoPen)
+    painter.drawRoundedRect(QRect(0, 0, size, size), 36, 36)
+    inner = int(size * 0.62)
+    foreground = image.scaled(inner, inner, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    painter.drawPixmap((size - inner) // 2, (size - inner) // 2, QPixmap.fromImage(foreground))
+    painter.end()
+    return canvas.toImage().convertToFormat(QImage.Format_ARGB32)
