@@ -1064,7 +1064,7 @@ class MainWindow(QMainWindow):
         if serial not in self.current_devices:
             return
         config = self.config.device_config(serial)
-        dialog = DeviceSettingsDialog(config["parameters"], self.codecs.get(serial, []), self, device=self.current_devices.get(serial), scrcpy_path=self.scrcpy.scrcpy_path)
+        dialog = DeviceSettingsDialog(config["parameters"], self.codecs.get(serial, []), self, device=self.current_devices.get(serial), scrcpy_path=self.scrcpy.scrcpy_path, adb_path=self.adb.adb_path)
         if not dialog.exec():
             return
         config["parameters"] = dialog.parameters()

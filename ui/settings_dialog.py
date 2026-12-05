@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -9,8 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
+    QListView,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -82,7 +82,7 @@ class SettingsDialog(QDialog):
 
 
 class DeviceSettingsDialog(QDialog):
-    def __init__(self, parameters: dict, codecs=None, parent=None, *, device: DeviceInfo | None = None, scrcpy_path: str = "") -> None:
+    def __init__(self, parameters: dict, codecs=None, parent=None, *, device: DeviceInfo | None = None, scrcpy_path: str = "", adb_path: str = "") -> None:
         super().__init__(parent)
         self.setWindowTitle("设备投屏设置")
         self.resize(560, 520)
@@ -145,6 +145,7 @@ class DeviceSettingsDialog(QDialog):
         self.vd_pick.setObjectName("LinkButton")
         self.vd_pick.clicked.connect(self._pick_app)
         self._scrcpy_path = scrcpy_path or ""
+        self._adb_path = adb_path or ""
         self._app_list_thread: AppListThread | None = None
         vd_widget = QWidget()
         vd_layout = QHBoxLayout(vd_widget)
@@ -245,7 +246,7 @@ class DeviceSettingsDialog(QDialog):
     def _pick_app(self) -> None:
         if not self._device or not self._scrcpy_path:
             return
-        dialog = AppPickerDialog(self._scrcpy_path, self._device.serial, self)
+        dialog = AppPickerDialog(self._scrcpy_path, self._device.serial, self, adb_path=self._adb_path)
         if dialog.exec() and dialog.selected_package:
             self.vd_app.setText(dialog.selected_package)
 
@@ -266,17 +267,112 @@ class DeviceSettingsDialog(QDialog):
         }
 
 
-from PySide6.QtCore import Qt
+import time
+
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QRect, QSize, Qt, QTimer
+from PySide6.QtWidgets import QStyle, QStyledItemDelegate
+from workers.app_icon_worker import AppIconThread, cached_icon_path
 from workers.app_list_worker import AppListThread, cache_apps, get_cached_apps
 
 
-class AppPickerDialog(QDialog):
-    """Searchable list of installed apps on the target device."""
+class _AppModel(QAbstractListModel):
+    """应用网格数据模型：应用名 / 包名 / 徽章图标。"""
 
-    def __init__(self, scrcpy_path: str, serial: str, parent=None) -> None:
+    LabelRole = Qt.UserRole + 1
+    PackageRole = Qt.UserRole + 2
+    BadgeRole = Qt.UserRole + 3
+
+    _PALETTE = ("#4C8BF5", "#34A853", "#F4B400", "#EA4335", "#9C6ADE",
+                "#00ACC1", "#EF6C00", "#5C6BC0", "#D81B60", "#43A047")
+
+    def __init__(self, apps: list, parent=None) -> None:
+        super().__init__(parent)
+        self._apps = apps
+        self._real_icons: dict[str, QIcon] = {}
+
+    def set_real_icon(self, package: str, icon: QIcon) -> None:
+        """用提取到的真图标替换徽章，并刷新对应行。"""
+        self._real_icons[package] = icon
+        for row, (label, pkg) in enumerate(self._apps):
+            if pkg == package:
+                self.dataChanged.emit(self.index(row), self.index(row))
+                return
+
+    def rowCount(self, parent=QModelIndex()) -> int:
+        return 0 if parent.isValid() else len(self._apps)
+
+    def data(self, index: QModelIndex, role: int = Qt.DisplayRole):
+        label, package = self._apps[index.row()]
+        if role == Qt.DisplayRole:
+            return label
+        if role == Qt.ToolTipRole:
+            return package
+        if role == self.LabelRole:
+            return label
+        if role == self.PackageRole:
+            return package
+        if role == self.BadgeRole:
+            return self._badge(label, package)
+        if role == Qt.DecorationRole:
+            return self._real_icons.get(package) or self._badge(label, package)
+        if role == self.BadgeRole:
+            return self._real_icons.get(package) or self._badge(label, package)
+        return None
+
+    def _badge(self, label: str, package: str) -> QIcon:
+        color = QColor(self._PALETTE[sum(package.encode()) % len(self._PALETTE)])
+        pixmap = QPixmap(96, 96)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setBrush(color)
+        painter.setPen(Qt.NoPen)
+        painter.drawRoundedRect(QRect(4, 4, 88, 88), 22, 22)
+        painter.setPen(QColor("#FFFFFF"))
+        painter.setFont(QFont("Microsoft YaHei UI", 30, QFont.Weight.Bold))
+        painter.drawText(pixmap.rect(), Qt.AlignCenter, (label or "?")[0].upper())
+        painter.end()
+        return QIcon(pixmap)
+
+
+class _AppDelegate(QStyledItemDelegate):
+    """图标在上，应用名居中，包名灰色小字在下。"""
+
+    def sizeHint(self, option, index) -> "QSize":  # noqa: N802
+        from PySide6.QtCore import QSize
+        return QSize(112, 132)
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        selected = bool(option.state & QStyle.State_Selected)
+        rect = option.rect
+        painter.save()
+        if selected:
+            painter.setBrush(QColor(0, 0, 0, 24))
+            painter.setPen(Qt.NoPen)
+            painter.drawRoundedRect(rect.adjusted(2, 2, -2, -2), 10, 10)
+        icon = index.data(_AppModel.BadgeRole)
+        icon.paint(painter, QRect(rect.x() + (rect.width() - 52) // 2, rect.y() + 8, 52, 52))
+        label_rect = QRect(rect.x() + 2, rect.y() + 64, rect.width() - 4, 34)
+        painter.setPen(QColor("#1F1F1F") if not selected else QColor("#0D47A1"))
+        painter.setFont(QFont("Microsoft YaHei UI", 9))
+        painter.drawText(label_rect, Qt.AlignHCenter | Qt.TextWordWrap, index.data(_AppModel.LabelRole))
+        package_rect = QRect(rect.x() + 2, rect.bottom() - 24, rect.width() - 4, 20)
+        painter.setPen(QColor("#8A8A8A"))
+        font = QFont("Consolas", 7)
+        painter.setFont(font)
+        painter.drawText(package_rect, Qt.AlignHCenter, index.data(_AppModel.PackageRole))
+        painter.restore()
+
+
+class AppPickerDialog(QDialog):
+    """Searchable grid of installed apps on the target device."""
+
+    _SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+
+    def __init__(self, scrcpy_path: str, serial: str, parent=None, *, adb_path: str = "") -> None:
         super().__init__(parent)
         self.setWindowTitle("选择要投屏的应用")
-        self.resize(420, 560)
+        self.resize(560, 620)
         self.selected_package = ""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 14)
@@ -285,13 +381,22 @@ class AppPickerDialog(QDialog):
         self.search.setPlaceholderText("搜索应用名或包名…")
         self.search.textChanged.connect(self._filter)
         layout.addWidget(self.search)
-        self.list = QListWidget()
-        self.list.itemDoubleClicked.connect(self._accept_item)
-        layout.addWidget(self.list, 1)
+        self.view = QListView()
+        self.view.setViewMode(QListView.IconMode)
+        self.view.setResizeMode(QListView.Adjust)
+        self.view.setUniformItemSizes(True)
+        self.view.setSpacing(6)
+        self.view.setWordWrap(True)
+        self.view.setIconSize(QSize(52, 52))
+        self.view.setGridSize(QSize(116, 136))
+        self.view.setItemDelegate(_AppDelegate(self.view))
+        self.view.doubleClicked.connect(self._accept_index)
+        self.view.pressed.connect(self._maybe_fetch_real_icon)
+        layout.addWidget(self.view, 1)
         self.status = QLabel()
         self.status.setObjectName("Caption")
         refresh_row = QHBoxLayout()
-        refresh_row.addStretch(1)
+        refresh_row.addWidget(self.status, 1)
         self.refresh_button = QPushButton("重新读取")
         self.refresh_button.setObjectName("LinkButton")
         self.refresh_button.clicked.connect(self._reload)
@@ -305,7 +410,14 @@ class AppPickerDialog(QDialog):
         layout.addWidget(buttons)
         self._scrcpy_path = scrcpy_path
         self._serial = serial
+        self._adb_path = adb_path
         self._thread: AppListThread | None = None
+        self._icon_threads: dict[str, AppIconThread] = {}
+        self._spinner_timer = QTimer(self)
+        self._spinner_timer.setInterval(120)
+        self._spinner_timer.timeout.connect(self._tick_spinner)
+        self._spinner_pos = 0
+        self._started = time.time()
         cached = get_cached_apps(serial)
         if cached:
             self._populate(list(cached), from_cache=True)
@@ -313,45 +425,88 @@ class AppPickerDialog(QDialog):
             self._reload()
 
     def _reload(self) -> None:
-        self.status.setText("正在读取设备应用列表…（首次约 20–40 秒）")
+        self._started = time.time()
         self.refresh_button.setEnabled(False)
+        self._spinner_timer.start()
+        self._tick_spinner()
         self._thread = AppListThread(self._scrcpy_path, self._serial, self)
         self._thread.apps_loaded.connect(self._on_loaded)
         self._thread.apps_failed.connect(self._on_failed)
         self._thread.start()
 
-    def _on_loaded(self, apps: list) -> None:
+    def _tick_spinner(self) -> None:
+        frame = self._SPINNER[self._spinner_pos % len(self._SPINNER)]
+        self._spinner_pos += 1
+        elapsed = int(time.time() - self._started)
+        self.status.setText(f"{frame} 正在读取设备应用列表… 已等待 {elapsed} 秒（首次约 20–40 秒，请勿关闭）")
+
+    def _stop_spinner(self) -> None:
+        self._spinner_timer.stop()
         self.refresh_button.setEnabled(True)
+        self._thread = None
+
+    def _on_loaded(self, apps: list) -> None:
+        self._stop_spinner()
         self._populate(apps)
 
     def _on_failed(self, message: str) -> None:
-        self.refresh_button.setEnabled(True)
-        self._thread = None
-        self.status.setText(message)
+        self._stop_spinner()
+        self.status.setText(f"❌ {message}")
 
     def _populate(self, apps: list, from_cache: bool = False) -> None:
-        self.list.clear()
+        model = _AppModel(apps, self.view)
         for label, package in apps:
-            item = QListWidgetItem(f"{label}　({package})")
-            item.setData(Qt.UserRole, package)
-            self.list.addItem(item)
+            cached = cached_icon_path(self._serial, package)
+            if cached is not None:
+                model.set_real_icon(package, QIcon(str(cached)))
+        self.view.setModel(model)
         if from_cache:
             self.status.setText(f"已使用缓存（{len(apps)} 个应用，10 分钟内有效），可点「重新读取」刷新")
         else:
-            self.status.setText(f"共 {len(apps)} 个应用，双击或选中后点「选择」")
-        self._thread = None
+            self.status.setText(f"共 {len(apps)} 个应用，双击图标或选中后点「选择」")
 
     def _filter(self, keyword: str) -> None:
         keyword = keyword.strip().lower()
-        for index in range(self.list.count()):
-            item = self.list.item(index)
-            item.setHidden(keyword not in item.text().lower())
+        model = self.view.model()
+        if model is None:
+            return
+        for row in range(model.rowCount()):
+            index = model.index(row)
+            text = (index.data(_AppModel.LabelRole) + " " + index.data(_AppModel.PackageRole)).lower()
+            self.view.setRowHidden(row, keyword not in text)
+
+    def _maybe_fetch_real_icon(self, index) -> None:
+        if not self._adb_path or not index.isValid():
+            return
+        model = self.view.model()
+        if model is None:
+            return
+        package = index.data(_AppModel.PackageRole)
+        if not package or package in self._icon_threads:
+            return
+        thread = AppIconThread(self._adb_path, self._serial, package, self)
+        thread.icon_ready.connect(self._on_icon_ready)
+        thread.icon_progress.connect(lambda pkg, msg: self.status.setText(f"{pkg}: {msg}"))
+        thread.icon_failed.connect(self._on_icon_failed)
+        self._icon_threads[package] = thread
+        thread.start()
+
+    def _on_icon_ready(self, package: str, icon: QIcon) -> None:
+        model = self.view.model()
+        if model is not None:
+            model.set_real_icon(package, icon)
+        self.status.setText(f"已获取 {package} 的真实图标")
+        self._icon_threads.pop(package, None)
+
+    def _on_icon_failed(self, package: str, message: str) -> None:
+        self.status.setText(f"{package}: {message}（仍可用徽章图标）")
+        self._icon_threads.pop(package, None)
 
     def _accept_current(self) -> None:
-        item = self.list.currentItem()
-        if item is not None:
-            self._accept_item(item)
+        index = self.view.currentIndex()
+        if index.isValid():
+            self._accept_index(index)
 
-    def _accept_item(self, item: QListWidgetItem) -> None:
-        self.selected_package = str(item.data(Qt.UserRole))
+    def _accept_index(self, index) -> None:
+        self.selected_package = str(index.data(_AppModel.PackageRole))
         self.accept()
