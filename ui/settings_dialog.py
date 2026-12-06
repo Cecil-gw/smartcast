@@ -469,7 +469,7 @@ class AppPickerDialog(QDialog):
         self.refresh_button.setEnabled(False)
         self._spinner_timer.start()
         self._tick_spinner()
-        self._thread = AppListThread(self._scrcpy_path, self._serial, self)
+        self._thread = AppListThread(self._scrcpy_path, self._serial, self, adb_path=self._adb_path)
         self._thread.apps_loaded.connect(self._on_loaded)
         self._thread.apps_failed.connect(self._on_failed)
         self._thread.start()

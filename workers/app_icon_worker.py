@@ -1,6 +1,7 @@
 """按需提取单个应用的真实图标：pm path -> pull APK -> 解析图标资源。"""
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -16,9 +17,11 @@ _MAX_ICON_CANDIDATES = 8
 
 
 def icon_cache_dir(serial: str) -> Path:
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    """图标缓存目录：安装版写入 %LOCALAPPDATA%（Program Files 只读）。"""
     if getattr(sys, "frozen", False):
-        base = Path(sys.executable).resolve().parent
+        base = Path(os.environ.get("LOCALAPPDATA") or Path(sys.executable).resolve().parent)
+    else:
+        base = Path(__file__).resolve().parent.parent
     path = base / "cache" / "app_icons" / "".join(c for c in serial if c.isalnum() or c in "-_.")
     path.mkdir(parents=True, exist_ok=True)
     return path

@@ -34,18 +34,27 @@ class AppListThread(QThread):
     apps_loaded = Signal(list)  # list[tuple[str, str]]  (label, package)
     apps_failed = Signal(str)
 
-    def __init__(self, scrcpy_path: str, serial: str, parent=None) -> None:
+    def __init__(self, scrcpy_path: str, serial: str, parent=None, adb_path: str = "") -> None:
         super().__init__(parent)
         self.scrcpy_path = scrcpy_path
         self.serial = serial
+        self.adb_path = adb_path
 
     def run(self) -> None:
+        import os
         import subprocess
+        from pathlib import Path as _Path
+        # 安装版：scrcpy 与 adb 分处不同目录，必须显式提供 ADB 环境变量，
+        # 并把工作目录切到 scrcpy 所在目录，否则 scrcpy 找不到 adb 直接失败
+        env = dict(os.environ)
+        env.setdefault("ADB", str(_Path(self.scrcpy_path).parent / "adb.exe"))
+        cwd = str(_Path(self.scrcpy_path).parent)
         try:
             result = subprocess.run(
                 [self.scrcpy_path, "--list-apps", "-s", self.serial],
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
-                timeout=90, creationflags=subprocess.CREATE_NO_WINDOW,
+                timeout=120, creationflags=subprocess.CREATE_NO_WINDOW,
+                env=env, cwd=cwd,
             )
         except Exception as exc:
             self.apps_failed.emit(f"获取应用列表失败：{exc}")
