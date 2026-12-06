@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 import tempfile
 from pathlib import Path
 
@@ -25,7 +27,7 @@ from workers.file_transfer_worker import DirectoryListThread, FilePullThread
 
 
 class _PhoneFileTree(QTreeWidget):
-    """把“取回到临时目录”放在可重入事件循环中，保留系统文件拖拽。"""
+    tr("把“取回到临时目录”放在可重入事件循环中，保留系统文件拖拽。")
 
     def __init__(self, owner: "PhoneFileBrowserDialog", parent=None) -> None:
         super().__init__(parent)
@@ -52,7 +54,7 @@ class _PhoneFileTree(QTreeWidget):
 
 
 class PhoneFileBrowserDialog(QDialog):
-    """真实浏览手机文件，跨目录勾选后返回主传输页。"""
+    tr("真实浏览手机文件，跨目录勾选后返回主传输页。")
 
     def __init__(self, manager: FileTransferManager, serial: str,
                  device_name: str = "", parent=None,
@@ -68,7 +70,7 @@ class PhoneFileBrowserDialog(QDialog):
         self._populating = False
         self._drag_thread = None
 
-        self.setWindowTitle("选择手机文件")
+        self.setWindowTitle(tr("选择手机文件"))
         self.setMinimumSize(720, 590)
         self.resize(800, 640)
 
@@ -76,11 +78,11 @@ class PhoneFileBrowserDialog(QDialog):
         root.setContentsMargins(18, 16, 18, 14)
         root.setSpacing(10)
 
-        title = QLabel("浏览手机文件")
+        title = QLabel(tr("浏览手机文件"))
         title.setObjectName("PageTitle")
         root.addWidget(title)
         subtitle = QLabel(
-            f"当前设备：{device_name or serial}。勾选文件后可继续进入其他目录，待选列表会保留。"
+            tr("当前设备：{}。勾选文件后可继续进入其他目录，待选列表会保留。").format(device_name or serial)
         )
         subtitle.setObjectName("PageSubtitle")
         subtitle.setWordWrap(True)
@@ -88,14 +90,14 @@ class PhoneFileBrowserDialog(QDialog):
 
         nav = QHBoxLayout()
         nav.setSpacing(7)
-        self.up_btn = QPushButton("上一级")
+        self.up_btn = QPushButton(tr("上一级"))
         self.up_btn.setObjectName("GhostButton")
         self.up_btn.setIcon(icon("back", COLORS["muted"], 14))
         self.up_btn.setIconSize(QSize(14, 14))
         self.up_btn.clicked.connect(self._go_up)
         nav.addWidget(self.up_btn)
 
-        self.refresh_btn = QPushButton("刷新")
+        self.refresh_btn = QPushButton(tr("刷新"))
         self.refresh_btn.setObjectName("GhostButton")
         self.refresh_btn.setIcon(icon("refresh", COLORS["muted"], 14))
         self.refresh_btn.setIconSize(QSize(14, 14))
@@ -111,7 +113,7 @@ class PhoneFileBrowserDialog(QDialog):
         self.tree = _PhoneFileTree(self)
         self.tree.setObjectName("PhoneBrowserList")
         self.tree.setColumnCount(3)
-        self.tree.setHeaderLabels(["名称", "大小", "类型"])
+        self.tree.setHeaderLabels([tr("名称"), tr("大小"), tr("类型")])
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(False)
         self.tree.setUniformRowHeights(True)
@@ -124,12 +126,12 @@ class PhoneFileBrowserDialog(QDialog):
         root.addWidget(self.tree, 1)
 
         current_actions = QHBoxLayout()
-        select_all = QPushButton("全选当前目录")
+        select_all = QPushButton(tr("全选当前目录"))
         select_all.setObjectName("GhostButton")
         select_all.setIcon(icon("check", COLORS["muted"], 14))
         select_all.clicked.connect(lambda: self._set_current_checked(True))
         current_actions.addWidget(select_all)
-        unselect_all = QPushButton("取消当前目录")
+        unselect_all = QPushButton(tr("取消当前目录"))
         unselect_all.setObjectName("GhostButton")
         unselect_all.clicked.connect(lambda: self._set_current_checked(False))
         current_actions.addWidget(unselect_all)
@@ -140,27 +142,27 @@ class PhoneFileBrowserDialog(QDialog):
         root.addLayout(current_actions)
 
         pending_header = QHBoxLayout()
-        pending_title = QLabel("待取回文件")
+        pending_title = QLabel(tr("待取回文件"))
         pending_title.setObjectName("SectionTitle")
         pending_header.addWidget(pending_title)
         pending_header.addStretch(1)
-        clear_pending = QPushButton("清空待选")
+        clear_pending = QPushButton(tr("清空待选"))
         clear_pending.setObjectName("GhostButton")
         clear_pending.clicked.connect(self._clear_pending)
         pending_header.addWidget(clear_pending)
         root.addLayout(pending_header)
 
-        self.pending_list = TransferFileList("尚未勾选手机文件")
+        self.pending_list = TransferFileList(tr("尚未勾选手机文件"))
         self.pending_list.list_widget.setObjectName("PendingTransferList")
         self.pending_list.setMaximumHeight(190)
         root.addWidget(self.pending_list)
 
         actions = QHBoxLayout()
         actions.addStretch(1)
-        cancel = QPushButton("取消")
+        cancel = QPushButton(tr("取消"))
         cancel.clicked.connect(self.reject)
         actions.addWidget(cancel)
-        confirm = QPushButton("确认选择")
+        confirm = QPushButton(tr("确认选择"))
         confirm.setObjectName("PrimaryButton")
         confirm.setIcon(icon("check", "#FFFFFF", 14))
         confirm.setIconSize(QSize(14, 14))
@@ -172,10 +174,10 @@ class PhoneFileBrowserDialog(QDialog):
 
     def prepare_drag_files(self, remote_paths: list[str]) -> list[Path]:
         if self._thread is not None and self._thread.isRunning():
-            self.status_label.setText("当前目录正在读取，请稍后再拖拽")
+            self.status_label.setText(tr("当前目录正在读取，请稍后再拖拽"))
             return []
         temp_dir = Path(tempfile.mkdtemp(prefix="SmartCastDrag_"))
-        self.status_label.setText(f"正在准备 {len(remote_paths)} 个拖拽文件…")
+        self.status_label.setText(tr("正在准备 {} 个拖拽文件…").format(len(remote_paths)))
         self.tree.setEnabled(False)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         loop = QEventLoop(self)
@@ -202,10 +204,10 @@ class PhoneFileBrowserDialog(QDialog):
 
         result = result_holder.get("result")
         if result is None or not result.succeeded_paths:
-            detail = "；".join(getattr(result, "messages", ())[:1]) if result else "拖拽准备失败"
-            self.status_label.setText(detail or "拖拽准备失败")
+            detail = "；".join(getattr(result, "messages", ())[:1]) if result else tr("拖拽准备失败")
+            self.status_label.setText(detail or tr("拖拽准备失败"))
             return []
-        self.status_label.setText(f"已准备 {len(result.succeeded_paths)} 个文件，可拖到电脑")
+        self.status_label.setText(tr("已准备 {} 个文件，可拖到电脑").format(len(result.succeeded_paths)))
         return [Path(path) for path in result.succeeded_paths]
 
     # ------------------------------------------------------------------
@@ -214,7 +216,7 @@ class PhoneFileBrowserDialog(QDialog):
             return
         self.current_dir = remote_dir.rstrip("/") or "/"
         self.path_label.setText(self.current_dir)
-        self.status_label.setText("正在读取…")
+        self.status_label.setText(tr("正在读取…"))
         self._set_busy(True)
 
         thread = DirectoryListThread(self.manager, self.serial, self.current_dir, self)
@@ -236,7 +238,7 @@ class PhoneFileBrowserDialog(QDialog):
             item = QTreeWidgetItem([
                 name + ("/" if is_dir else ""),
                 "" if is_dir else format_size(int(entry.get("size") or 0)),
-                "文件夹" if is_dir else (Path(name).suffix.lower().lstrip(".") or "文件"),
+                tr("文件夹") if is_dir else (Path(name).suffix.lower().lstrip(".") or tr("文件")),
             ])
             remote_path = join_remote(remote_dir, name)
             item.setData(0, Qt.UserRole, {
@@ -257,16 +259,16 @@ class PhoneFileBrowserDialog(QDialog):
             self.tree.addTopLevelItem(item)
         self._populating = False
         if not self.tree.topLevelItemCount():
-            empty = QTreeWidgetItem(["当前目录为空", "", ""])
+            empty = QTreeWidgetItem([tr("当前目录为空"), "", ""])
             empty.setFlags(Qt.NoItemFlags)
             self.tree.addTopLevelItem(empty)
-        self.status_label.setText(f"当前目录 {self.tree.topLevelItemCount()} 项")
+        self.status_label.setText(tr("当前目录 {} 项").format(self.tree.topLevelItemCount()))
 
     def _on_failed(self, remote_dir: str, message: str) -> None:
         if remote_dir != self.current_dir:
             return
         self.tree.clear()
-        self.status_label.setText(f"读取失败：{message}")
+        self.status_label.setText(tr("读取失败：{}").format(message))
 
     def _on_thread_finished(self) -> None:
         if self._thread is not None:
@@ -345,7 +347,7 @@ class PhoneFileBrowserDialog(QDialog):
 
     def _confirm(self) -> None:
         if not self.pending_list.count():
-            self.status_label.setText("请先勾选至少一个手机文件")
+            self.status_label.setText(tr("请先勾选至少一个手机文件"))
             return
         self.selected_files = [
             dict(item["payload"])
@@ -357,7 +359,7 @@ class PhoneFileBrowserDialog(QDialog):
     def reject(self) -> None:
         if self._thread is not None and self._thread.isRunning():
             self._close_after_work = True
-            self.status_label.setText("正在结束当前 ADB 操作，请稍候…")
+            self.status_label.setText(tr("正在结束当前 ADB 操作，请稍候…"))
             return
         super().reject()
 
@@ -367,7 +369,7 @@ class PhoneFileBrowserDialog(QDialog):
             or (self._drag_thread is not None and self._drag_thread.isRunning())
         ):
             self._close_after_work = True
-            self.status_label.setText("正在结束当前 ADB 操作，请稍候…")
+            self.status_label.setText(tr("正在结束当前 ADB 操作，请稍候…"))
             event.ignore()
             return
         super().closeEvent(event)

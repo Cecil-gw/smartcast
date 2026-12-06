@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QDialog,
@@ -23,7 +25,7 @@ def join_remote(base: str, name: str) -> str:
 
 
 class PhoneDirPickerDialog(QDialog):
-    """通过真实 ADB 目录浏览选择手机目标目录。"""
+    tr("通过真实 ADB 目录浏览选择手机目标目录。")
 
     def __init__(self, manager: FileTransferManager, serial: str,
                  initial_dir: str = DEFAULT_REMOTE_DIR, parent=None) -> None:
@@ -35,7 +37,7 @@ class PhoneDirPickerDialog(QDialog):
         self._thread = None
         self._close_after_work = False
 
-        self.setWindowTitle("选择手机目录")
+        self.setWindowTitle(tr("选择手机目录"))
         self.setMinimumSize(600, 500)
         self.resize(680, 540)
 
@@ -43,30 +45,30 @@ class PhoneDirPickerDialog(QDialog):
         root.setContentsMargins(18, 16, 18, 14)
         root.setSpacing(10)
 
-        title = QLabel("选择手机目标目录")
+        title = QLabel(tr("选择手机目标目录"))
         title.setObjectName("PageTitle")
         root.addWidget(title)
-        subtitle = QLabel("浏览手机中的真实目录；发送的文件会保存到当前选择的目录")
+        subtitle = QLabel(tr("浏览手机中的真实目录；发送的文件会保存到当前选择的目录"))
         subtitle.setObjectName("PageSubtitle")
         root.addWidget(subtitle)
 
         nav = QHBoxLayout()
         nav.setSpacing(7)
-        self.up_btn = QPushButton("上一级")
+        self.up_btn = QPushButton(tr("上一级"))
         self.up_btn.setObjectName("GhostButton")
         self.up_btn.setIcon(icon("back", COLORS["muted"], 14))
         self.up_btn.setIconSize(QSize(14, 14))
         self.up_btn.clicked.connect(self._go_up)
         nav.addWidget(self.up_btn)
 
-        self.refresh_btn = QPushButton("刷新")
+        self.refresh_btn = QPushButton(tr("刷新"))
         self.refresh_btn.setObjectName("GhostButton")
         self.refresh_btn.setIcon(icon("refresh", COLORS["muted"], 14))
         self.refresh_btn.setIconSize(QSize(14, 14))
         self.refresh_btn.clicked.connect(lambda: self.load_dir(self.current_dir))
         nav.addWidget(self.refresh_btn)
 
-        self.mkdir_btn = QPushButton("新建文件夹")
+        self.mkdir_btn = QPushButton(tr("新建文件夹"))
         self.mkdir_btn.setObjectName("GhostButton")
         self.mkdir_btn.setIcon(icon("folder", COLORS["muted"], 14))
         self.mkdir_btn.setIconSize(QSize(14, 14))
@@ -92,10 +94,10 @@ class PhoneDirPickerDialog(QDialog):
 
         actions = QHBoxLayout()
         actions.addStretch(1)
-        cancel = QPushButton("取消")
+        cancel = QPushButton(tr("取消"))
         cancel.clicked.connect(self.reject)
         actions.addWidget(cancel)
-        self.use_btn = QPushButton("使用此目录")
+        self.use_btn = QPushButton(tr("使用此目录"))
         self.use_btn.setObjectName("PrimaryButton")
         self.use_btn.setIcon(icon("check", "#FFFFFF", 14))
         self.use_btn.setIconSize(QSize(14, 14))
@@ -111,7 +113,7 @@ class PhoneDirPickerDialog(QDialog):
             return
         self.current_dir = remote_dir.rstrip("/") or "/"
         self.path_label.setText(self.current_dir)
-        self.status_label.setText("正在读取手机目录…")
+        self.status_label.setText(tr("正在读取手机目录…"))
         self._set_busy(True)
 
         thread = DirectoryListThread(self.manager, self.serial, self.current_dir, self)
@@ -133,16 +135,16 @@ class PhoneDirPickerDialog(QDialog):
             item.setIcon(icon("folder", COLORS["accent_hover"], 18))
             self.list_widget.addItem(item)
         if not self.list_widget.count():
-            empty = QListWidgetItem("当前目录没有子文件夹")
+            empty = QListWidgetItem(tr("当前目录没有子文件夹"))
             empty.setFlags(Qt.NoItemFlags)
             self.list_widget.addItem(empty)
-        self.status_label.setText(f"共 {self.list_widget.count()} 个文件夹")
+        self.status_label.setText(tr("共 {} 个文件夹").format(self.list_widget.count()))
 
     def _on_failed(self, remote_dir: str, message: str) -> None:
         if remote_dir != self.current_dir:
             return
         self.list_widget.clear()
-        self.status_label.setText(f"读取失败：{message}")
+        self.status_label.setText(tr("读取失败：{}").format(message))
 
     def _on_thread_finished(self) -> None:
         if self._thread is not None:
@@ -172,16 +174,16 @@ class PhoneDirPickerDialog(QDialog):
         self.load_dir(parent)
 
     def _create_folder(self) -> None:
-        name, ok = QInputDialog.getText(self, "新建文件夹", "文件夹名称：")
+        name, ok = QInputDialog.getText(self, tr("新建文件夹"), tr("文件夹名称："))
         name = name.strip()
         if not ok or not name:
             return
         if "/" in name or name in {".", ".."}:
-            self.status_label.setText("文件夹名称不能包含 /")
+            self.status_label.setText(tr("文件夹名称不能包含 /"))
             return
 
         target = join_remote(self.current_dir, name)
-        self.status_label.setText("正在创建文件夹…")
+        self.status_label.setText(tr("正在创建文件夹…"))
         self._set_busy(True)
         thread = DirectoryCreateThread(self.manager, self.serial, target, self)
         thread.finished_with_result.connect(
@@ -194,9 +196,9 @@ class PhoneDirPickerDialog(QDialog):
     def _on_folder_created(self, path: str, name: str,
                            success: bool, error: str) -> None:
         if success:
-            self.status_label.setText(f"已创建：{name}")
+            self.status_label.setText(tr("已创建：{}").format(name))
         else:
-            self.status_label.setText(f"创建失败：{error or '没有创建目录的权限'}")
+            self.status_label.setText(tr("创建失败：{}").format(error or tr('没有创建目录的权限')))
 
     def _on_create_finished(self) -> None:
         if self._thread is not None:
@@ -216,14 +218,14 @@ class PhoneDirPickerDialog(QDialog):
     def reject(self) -> None:
         if self._thread is not None and self._thread.isRunning():
             self._close_after_work = True
-            self.status_label.setText("正在结束当前 ADB 操作，请稍候…")
+            self.status_label.setText(tr("正在结束当前 ADB 操作，请稍候…"))
             return
         super().reject()
 
     def closeEvent(self, event) -> None:
         if self._thread is not None and self._thread.isRunning():
             self._close_after_work = True
-            self.status_label.setText("正在结束当前 ADB 操作，请稍候…")
+            self.status_label.setText(tr("正在结束当前 ADB 操作，请稍候…"))
             event.ignore()
             return
         super().closeEvent(event)

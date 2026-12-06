@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -18,16 +20,17 @@ from ui.components.square_button import SquareActionButton
 from ui.icons import icon
 from ui.theme import COLORS
 
-ACTIONS = (
-    ("back", "返回", "back"),
-    ("home", "主页", "home"),
-    ("recent", "多任务", "list"),
-    ("volume_up", "音量+", "bolt"),
-    ("volume_down", "音量-", "moon"),
-    ("mute", "静音", "close"),
-    ("lock", "锁屏", "screen"),
-    ("power_menu", "电源菜单", "bolt"),
-)
+def _actions():
+    return (
+        ("back", tr("返回"), "back"),
+        ("home", tr("主页"), "home"),
+        ("recent", tr("多任务"), "list"),
+        ("volume_up", tr("音量+"), "bolt"),
+        ("volume_down", tr("音量-"), "moon"),
+        ("mute", tr("静音"), "close"),
+        ("lock", tr("锁屏"), "screen"),
+        ("power_menu", tr("电源菜单"), "bolt"),
+    )
 
 
 class ResponsiveButtonGrid(QWidget):
@@ -95,7 +98,7 @@ class ResponsiveButtonGrid(QWidget):
 
 
 class ControlPanelCard(QFrame):
-    """手机控制：方形图标按钮，自适应换行。"""
+    tr("手机控制：方形图标按钮，自适应换行。")
 
     control_requested = Signal(str, str)
 
@@ -107,13 +110,13 @@ class ControlPanelCard(QFrame):
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(10)
 
-        self.hint = QLabel("未连接设备")
+        self.hint = QLabel(tr("未连接设备"))
         self.hint.setObjectName("Caption")
         self.hint.setWordWrap(True)
         layout.addWidget(self.hint)
 
         self.buttons: list[SquareActionButton] = []
-        for action, text, icon_name in ACTIONS:
+        for action, text, icon_name in _actions():
             button = SquareActionButton(text, icon_name)
             button.clicked.connect(
                 lambda checked=False, a=action: self.serial and self.control_requested.emit(self.serial, a)
@@ -124,7 +127,7 @@ class ControlPanelCard(QFrame):
         self.grid.set_widgets(self.buttons)
         layout.addWidget(self.grid, 0, Qt.AlignLeft)
 
-        note = QLabel("提示：电源菜单会调出系统电源选项，可能导致熄屏")
+        note = QLabel(tr("提示：电源菜单会调出系统电源选项，可能导致熄屏"))
         note.setObjectName("Caption")
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -139,12 +142,12 @@ class ControlPanelCard(QFrame):
         for button in self.buttons:
             button.setEnabled(enabled)
         self.hint.setText(
-            f"当前设备：{device_name}" if enabled else "连接设备后可在此直接控制手机"
+            tr("当前设备：{}").format(device_name) if enabled else tr("连接设备后可在此直接控制手机")
         )
 
 
 class ScreenControlCard(QFrame):
-    """屏幕控制：亮度滑杆 + 方形操作按钮网格。"""
+    tr("屏幕控制：亮度滑杆 + 方形操作按钮网格。")
 
     screen_op_requested = Signal(str, str, object)
     control_requested = Signal(str, str)
@@ -164,7 +167,7 @@ class ScreenControlCard(QFrame):
         # ---- 亮度 ----
         brightness_row = QHBoxLayout()
         brightness_row.setSpacing(8)
-        self.auto_box = QCheckBox("自动亮度")
+        self.auto_box = QCheckBox(tr("自动亮度"))
         self.auto_box.toggled.connect(self._emit_auto)
         brightness_row.addWidget(self.auto_box)
 
@@ -184,37 +187,37 @@ class ScreenControlCard(QFrame):
         # ---- 操作按钮（图标在上、文字在下） ----
         self._rotation_buttons: list[SquareActionButton] = []
         for mode, text, icon_name in (
-            ("auto", "自动旋转", "refresh"),
-            ("portrait", "竖屏", "phone"),
-            ("landscape", "横屏", "screen"),
+            ("auto", tr("自动旋转"), "refresh"),
+            ("portrait", tr("竖屏"), "phone"),
+            ("landscape", tr("横屏"), "screen"),
         ):
             button = SquareActionButton(text, icon_name)
             button.clicked.connect(lambda checked=False, m=mode: self._emit_op("set_rotation", m))
             self._rotation_buttons.append(button)
 
-        self._always_button = SquareActionButton("屏幕常亮", "sun")
+        self._always_button = SquareActionButton(tr("屏幕常亮"), "sun")
         self._always_button.clicked.connect(lambda: self._emit_op("always_on", None))
-        self._wakeup_button = SquareActionButton("唤醒屏幕", "sun")
+        self._wakeup_button = SquareActionButton(tr("唤醒屏幕"), "sun")
         self._wakeup_button.clicked.connect(
             lambda: self.serial and self.control_requested.emit(self.serial, "wakeup")
         )
-        self._off_cast_button = SquareActionButton("熄屏投屏", "screen")
+        self._off_cast_button = SquareActionButton(tr("熄屏投屏"), "screen")
         self._off_cast_button.clicked.connect(
             lambda: self.serial and self.screen_off_cast_requested.emit(self.serial)
         )
-        self._fullscreen_button = SquareActionButton("全屏切换", "monitor")
+        self._fullscreen_button = SquareActionButton(tr("全屏切换"), "monitor")
         self._fullscreen_button.clicked.connect(
             lambda: self.serial and self.fullscreen_requested.emit(self.serial)
         )
-        self._screenshot_button = SquareActionButton("截图", "copy")
+        self._screenshot_button = SquareActionButton(tr("截图"), "copy")
         self._screenshot_button.clicked.connect(
             lambda: self.serial and self.screenshot_requested.emit(self.serial)
         )
-        self.record_button = SquareActionButton("开始录屏", "bolt")
+        self.record_button = SquareActionButton(tr("开始录屏"), "bolt")
         self.record_button.clicked.connect(
             lambda: self.serial and self.record_requested.emit(self.serial)
         )
-        self._restore_button = SquareActionButton("恢复亮度", "refresh")
+        self._restore_button = SquareActionButton(tr("恢复亮度"), "refresh")
         self._restore_button.clicked.connect(lambda: self._emit_op("restore_all", None))
 
         self._action_widgets = (
@@ -277,7 +280,7 @@ class ScreenControlCard(QFrame):
             self.slider.setEnabled(True)
             self.value_label.setText(str(value))
         else:
-            self.value_label.setText("未知")
+            self.value_label.setText(tr("未知"))
 
     def set_recording(self, recording: bool) -> None:
-        self.record_button.setText("停止录屏" if recording else "开始录屏")
+        self.record_button.setText(tr("停止录屏") if recording else tr("开始录屏"))

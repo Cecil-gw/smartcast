@@ -56,6 +56,7 @@ class ConfigManager:
             "auto_scan": True,
             "auto_update_check": True,
             "render_driver": "opengl",
+            "language": "zh",
             "theme": "light",
             "default_parameters": {
                 "video_codec": "auto",
@@ -121,6 +122,11 @@ class ConfigManager:
         if render_driver not in {"opengl", "auto", "direct3d", "software"}:
             render_driver = "opengl"
         self.settings["render_driver"] = render_driver
+
+        language = str(self.settings.get("language", "zh")).lower()
+        if language not in {"zh", "en", "ja", "ko"}:
+            language = "zh"
+        self.settings["language"] = language
         theme = str(self.settings.get("theme", "light")).lower()
         if theme != "light":
             theme = "light"

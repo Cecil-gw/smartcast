@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QWidget
 
@@ -28,9 +30,9 @@ class TitleBar(QFrame):
         layout.setSpacing(0)
         layout.addStretch()
 
-        self.min_button = self._control_button("minus", "最小化", self.minimize_requested)
-        self.max_button = self._control_button("maximize", "最大化", self.maximize_toggled)
-        self.close_button = self._control_button("close", "关闭", self.close_requested)
+        self.min_button = self._control_button("minus", tr("最小化"), self.minimize_requested)
+        self.max_button = self._control_button("maximize", tr("最大化"), self.maximize_toggled)
+        self.close_button = self._control_button("close", tr("关闭"), self.close_requested)
         self.min_button.installEventFilter(self)
         self.max_button.installEventFilter(self)
         self.close_button.installEventFilter(self)
@@ -66,7 +68,7 @@ class TitleBar(QFrame):
     def set_maximized(self, maximized: bool) -> None:
         self._maximized = maximized
         self.max_button.setIcon(icon("restore" if maximized else "maximize", COLORS["muted"], 14))
-        self.max_button.setToolTip("还原" if maximized else "最大化")
+        self.max_button.setToolTip(tr("还原") if maximized else tr("最大化"))
 
     # Drag handling -----------------------------------------------------
     def mousePressEvent(self, event) -> None:

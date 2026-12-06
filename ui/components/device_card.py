@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
@@ -58,7 +60,7 @@ class DeviceCard(QFrame):
         self.title_label = ElidedLabel(f"{device.manufacturer} {device.model}")
         self.title_label.setObjectName("CardTitle")
         title_row.addWidget(self.title_label, 1)
-        self.status_label = StatusPill("已连接", "success")
+        self.status_label = StatusPill(tr("已连接"), "success")
         title_row.addWidget(self.status_label, 0, Qt.AlignTop)
         identity.addLayout(title_row)
 
@@ -66,7 +68,7 @@ class DeviceCard(QFrame):
         self.subtitle_label.setObjectName("Muted")
         self.subtitle_label.setWordWrap(True)
         identity.addWidget(self.subtitle_label)
-        self.serial_label = ElidedLabel(f"序列号：{device.serial}")
+        self.serial_label = ElidedLabel(tr("序列号：{}").format(device.serial))
         self.serial_label.setObjectName("SerialLabel")
         self.serial_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         identity.addWidget(self.serial_label)
@@ -78,15 +80,15 @@ class DeviceCard(QFrame):
         self.metrics_label.setWordWrap(True)
         layout.addWidget(self.metrics_label)
 
-        codec_title = QLabel("视频编码")
+        codec_title = QLabel(tr("视频编码"))
         codec_title.setObjectName("InfoLabel")
         layout.addWidget(codec_title)
 
         codec_row = QHBoxLayout()
         codec_row.setSpacing(8)
-        self.codec_badge = StatusPill("检测中", "idle")
+        self.codec_badge = StatusPill(tr("检测中"), "idle")
         codec_row.addWidget(self.codec_badge, 0, Qt.AlignVCenter)
-        self.codec_label = QLabel("正在读取设备编码器…")
+        self.codec_label = QLabel(tr("正在读取设备编码器…"))
         self.codec_label.setObjectName("CodecName")
         self.codec_label.setWordWrap(True)
         codec_row.addWidget(self.codec_label, 1)
@@ -97,22 +99,22 @@ class DeviceCard(QFrame):
         primary_actions.setSpacing(8)
         secondary_actions = QHBoxLayout()
         secondary_actions.setSpacing(8)
-        self.start_button = QPushButton("开始投屏")
+        self.start_button = QPushButton(tr("开始投屏"))
         self.start_button.setObjectName("PrimaryButton")
         self.start_button.setIcon(icon("play", "#FFFFFF", 14))
         self.start_button.setIconSize(QSize(14, 14))
         self.start_button.setCursor(Qt.PointingHandCursor)
-        self.stop_button = QPushButton("停止")
+        self.stop_button = QPushButton(tr("停止"))
         self.stop_button.setObjectName("GhostButton")
         self.stop_button.setIcon(icon("stop", COLORS["muted"], 13))
         self.stop_button.setIconSize(QSize(13, 13))
         self.stop_button.setCursor(Qt.PointingHandCursor)
-        self.details_button = QPushButton("详情")
+        self.details_button = QPushButton(tr("详情"))
         self.details_button.setObjectName("GhostButton")
         self.details_button.setIcon(icon("info", COLORS["muted"], 14))
         self.details_button.setIconSize(QSize(14, 14))
         self.details_button.setCursor(Qt.PointingHandCursor)
-        self.settings_button = QPushButton("设置")
+        self.settings_button = QPushButton(tr("设置"))
         self.settings_button.setObjectName("GhostButton")
         self.settings_button.setIcon(icon("settings", COLORS["muted"], 14))
         self.settings_button.setIconSize(QSize(14, 14))
@@ -121,24 +123,24 @@ class DeviceCard(QFrame):
         self.copy_button.setObjectName("IconButton")
         self.copy_button.setIcon(icon("copy", COLORS["muted"], 16))
         self.copy_button.setIconSize(QSize(16, 16))
-        self.copy_button.setToolTip("复制 ADB 序列号")
+        self.copy_button.setToolTip(tr("复制 ADB 序列号"))
         self.copy_button.setCursor(Qt.PointingHandCursor)
         self.start_button.clicked.connect(lambda: self.start_requested.emit(self.device.serial))
         self.stop_button.clicked.connect(lambda: self.stop_requested.emit(self.device.serial))
         self.details_button.clicked.connect(lambda: self.details_requested.emit(self.device.serial))
         self.settings_button.clicked.connect(lambda: self.settings_requested.emit(self.device.serial))
         self.copy_button.clicked.connect(lambda: self.serial_copied.emit(self.device.serial))
-        self.transfer_button = QPushButton("文件互传")
+        self.transfer_button = QPushButton(tr("文件互传"))
         self.transfer_button.setObjectName("GhostButton")
         self.transfer_button.setIcon(icon("export", COLORS["muted"], 13))
         self.transfer_button.setIconSize(QSize(13, 13))
         self.transfer_button.setCursor(Qt.PointingHandCursor)
         self.transfer_button.clicked.connect(lambda: self.transfer_requested.emit(self.device.serial))
-        self.disconnect_button = QPushButton('断开')
+        self.disconnect_button = QPushButton(tr("断开"))
         self.disconnect_button.setObjectName('GhostButton')
         self.disconnect_button.setIcon(icon('close', COLORS['muted'], 13))
         self.disconnect_button.setIconSize(QSize(13, 13))
-        self.disconnect_button.setToolTip('断开 ADB 网络连接')
+        self.disconnect_button.setToolTip(tr("断开"))
         self.disconnect_button.setCursor(Qt.PointingHandCursor)
         self.disconnect_button.clicked.connect(lambda: self.disconnect_requested.emit(self.device.serial))
         primary_actions.addWidget(self.start_button, 1)
@@ -163,14 +165,14 @@ class DeviceCard(QFrame):
         if device.connection_type == CONNECTION_USB:
             return "USB"
         if device.connection_type == "emulator":
-            return "模拟器"
-        return "未知"
+            return tr("模拟器")
+        return tr("未知")
 
     @classmethod
     def _subtitle(cls, device: DeviceInfo) -> str:
         mode = cls._connection_mode(device)
         suffix = f"{device.serial}" if device.connection_type == CONNECTION_WIFI else ""
-        text = f"{device.manufacturer} · Android {device.android_version} (SDK {device.sdk}) · {mode} 连接"
+        text = tr("{} · Android {} (SDK {}) · {} 连接").format(device.manufacturer, device.android_version, device.sdk, mode)
         return f"{text}\n{suffix}" if suffix else text
 
     @staticmethod
@@ -181,10 +183,10 @@ class DeviceCard(QFrame):
         self.device = device
         self.title_label.setText(f"{device.manufacturer} {device.model}")
         self.subtitle_label.setText(self._subtitle(device))
-        self.serial_label.setText(f"序列号：{device.serial}")
+        self.serial_label.setText(tr("序列号：{}").format(device.serial))
         self.metrics_label.setText(self._metrics(device))
         self.details_label.setText(
-            f"Android {device.android_version}\n序列号：{device.serial}\n分辨率：{device.resolution}\n密度：{device.density}"
+            tr("Android {}\n序列号：{}\n分辨率：{}\n密度：{}").format(device.android_version, device.serial, device.resolution, device.density)
         )
         self._refresh_presentation()
 
@@ -193,19 +195,19 @@ class DeviceCard(QFrame):
 
     def set_codecs(self, codecs) -> None:
         if not codecs:
-            self.codec_label.setText("暂未检测到可用编码器")
-            self.codec_badge.setText("未检测")
+            self.codec_label.setText(tr("暂未检测到可用编码器"))
+            self.codec_badge.setText(tr("未检测"))
             self.codec_badge.set_tone("warning")
             return
         best = codecs[0]
-        kind = "硬件编码" if best.hardware else "软件编码"
-        self.codec_label.setText(f"{best.encoder} · {kind} · 共 {len(codecs)} 个可用编码器")
+        kind = tr("硬件编码") if best.hardware else tr("软件编码")
+        self.codec_label.setText(tr("{} · {} · 共 {} 个可用编码器").format(best.encoder, kind, len(codecs)))
         self.codec_badge.setText(best.codec)
         self.codec_badge.set_tone("success" if best.hardware else "idle")
 
     def set_codecs_pending(self) -> None:
-        self.codec_label.setText("正在读取设备编码器…")
-        self.codec_badge.setText("检测中")
+        self.codec_label.setText(tr("正在读取设备编码器…"))
+        self.codec_badge.setText(tr("检测中"))
         self.codec_badge.set_tone("idle")
 
     def set_casting_state(self, state: str) -> None:
@@ -218,39 +220,39 @@ class DeviceCard(QFrame):
     def _refresh_presentation(self) -> None:
         state = self._cast_state
         if state == "starting":
-            self.status_label.setText("启动中")
+            self.status_label.setText(tr("启动中"))
             self.status_label.set_tone("info")
         elif state == "stopping":
-            self.status_label.setText("停止中")
+            self.status_label.setText(tr("停止中"))
             self.status_label.set_tone("warning")
         elif state == "running":
-            self.status_label.setText("投屏中")
+            self.status_label.setText(tr("投屏中"))
             self.status_label.set_tone("success")
         elif state == "error":
-            self.status_label.setText("启动失败")
+            self.status_label.setText(tr("启动失败"))
             self.status_label.set_tone("error")
         elif state == "detecting":
-            self.status_label.setText("检测中")
+            self.status_label.setText(tr("检测中"))
             self.status_label.set_tone("info")
         elif self.device.state == "device":
-            self.status_label.setText("已连接")
+            self.status_label.setText(tr("已连接"))
             self.status_label.set_tone("success")
         elif self.device.state == "unauthorized":
-            self.status_label.setText("未授权")
+            self.status_label.setText(tr("未授权"))
             self.status_label.set_tone("warning")
         else:
-            self.status_label.setText("离线")
+            self.status_label.setText(tr("离线"))
             self.status_label.set_tone("error")
 
         online = self.device.state == "device"
         if state == "starting":
-            self.start_button.setText("启动中…")
+            self.start_button.setText(tr("启动中…"))
         elif state == "detecting":
-            self.start_button.setText("检测编码器…")
+            self.start_button.setText(tr("检测编码器…"))
         elif state == "error":
-            self.start_button.setText("重新开始")
+            self.start_button.setText(tr("重新开始"))
         else:
-            self.start_button.setText("开始投屏")
+            self.start_button.setText(tr("开始投屏"))
         self.start_button.setEnabled(online and state in {"idle", "error"})
         self.stop_button.setEnabled(state in {"starting", "running"})
         self.setProperty("casting", state in {"starting", "running"})

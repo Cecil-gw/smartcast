@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFrame,
@@ -74,13 +76,13 @@ class SessionCard(QFrame):
         duration_column.addWidget(self.duration_label)
         buttons = QHBoxLayout()
         buttons.setSpacing(6)
-        fullscreen = QPushButton("全屏")
+        fullscreen = QPushButton(tr("全屏"))
         fullscreen.setObjectName("GhostButton")
         fullscreen.setIcon(icon("screen", COLORS["muted"], 13))
         fullscreen.setIconSize(QSize(13, 13))
         fullscreen.setCursor(Qt.PointingHandCursor)
         fullscreen.clicked.connect(lambda: self.fullscreen_requested.emit(self.session.serial))
-        stop = QPushButton("停止")
+        stop = QPushButton(tr("停止"))
         stop.setObjectName("GhostButton")
         stop.setIcon(icon("stop", COLORS["muted"], 12))
         stop.setIconSize(QSize(12, 12))
@@ -113,15 +115,15 @@ class SessionsPage(QWidget):
 
         title_column = QVBoxLayout()
         title_column.setSpacing(3)
-        title = QLabel("投屏中心")
+        title = QLabel(tr("投屏中心"))
         title.setObjectName("PageTitle")
-        subtitle = QLabel("统一管理所有投屏会话的状态、时长与参数")
+        subtitle = QLabel(tr("统一管理所有投屏会话的状态、时长与参数"))
         subtitle.setObjectName("PageSubtitle")
         title_column.addWidget(title)
         title_column.addWidget(subtitle)
         header = QHBoxLayout()
         header.addLayout(title_column, 1)
-        self.count_pill = StatusPill("0 个会话", "idle")
+        self.count_pill = StatusPill(tr("0 个会话"), "idle")
         header.addWidget(self.count_pill, 0, Qt.AlignVCenter)
         root.addLayout(header)
 
@@ -134,7 +136,7 @@ class SessionsPage(QWidget):
         self.layout_area.setContentsMargins(0, 0, 4, 0)
         self.layout_area.setSpacing(10)
         self.layout_area.addStretch(1)
-        self.empty = QLabel("当前没有投屏会话。在设备管理页选择设备开始投屏。")
+        self.empty = QLabel(tr("当前没有投屏会话。在设备管理页选择设备开始投屏。"))
         self.empty.setObjectName("Caption")
         self.empty.setAlignment(Qt.AlignCenter)
         self.layout_area.insertWidget(0, self.empty)
@@ -172,7 +174,7 @@ class SessionsPage(QWidget):
                 card.refresh(session)
         self.empty.setVisible(not sessions)
         running = sum(1 for s in sessions if s.state == SESSION_RUNNING)
-        self.count_pill.setText(f"{len(sessions)} 个会话")
+        self.count_pill.setText(tr("{} 个会话").format(len(sessions)))
         self.count_pill.set_tone("success" if running else "idle")
 
     def _tick_durations(self) -> None:

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -39,16 +41,16 @@ class EmptyState(QWidget):
         illustration_layout.addWidget(usb_icon)
         illustration_layout.addStretch()
         layout.addWidget(illustration, 0, Qt.AlignHCenter)
-        title = QLabel("暂未发现 Android 设备")
+        title = QLabel(tr("暂未发现 Android 设备"))
         title.setObjectName("EmptyTitle")
         title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
-        description = QLabel("请使用 USB 数据线连接手机，并开启 USB 调试")
+        description = QLabel(tr("请使用 USB 数据线连接手机，并开启 USB 调试"))
         description.setObjectName("EmptyDescription")
         description.setAlignment(Qt.AlignCenter)
         description.setWordWrap(True)
         layout.addWidget(description)
-        scan_button = QPushButton("立即扫描")
+        scan_button = QPushButton(tr("立即扫描"))
         scan_button.setObjectName("PrimaryButton")
         scan_button.setIcon(icon("refresh", "#FFFFFF", 16))
         scan_button.setIconSize(QSize(16, 16))
@@ -56,7 +58,7 @@ class EmptyState(QWidget):
         scan_button.setMinimumWidth(148)
         scan_button.clicked.connect(self.scan_requested)
         layout.addWidget(scan_button, 0, Qt.AlignHCenter)
-        help_button = QPushButton("设备无法识别？查看常见问题")
+        help_button = QPushButton(tr("设备无法识别？查看常见问题"))
         help_button.setObjectName("LinkButton")
         help_button.setCursor(Qt.PointingHandCursor)
         help_button.clicked.connect(self.help_requested)
@@ -65,7 +67,7 @@ class EmptyState(QWidget):
         status_row.setSpacing(7)
         status_row.addStretch()
         self.adb_dot = StatusDot(COLORS["faint"], 7)
-        self.adb_label = QLabel("ADB 连接中")
+        self.adb_label = QLabel(tr("ADB 连接中"))
         self.adb_label.setObjectName("Caption")
         status_row.addWidget(self.adb_dot)
         status_row.addWidget(self.adb_label)

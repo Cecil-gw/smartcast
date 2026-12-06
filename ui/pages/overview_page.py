@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
@@ -80,12 +82,12 @@ class OverviewPage(QWidget):
         root.setContentsMargins(20, 0, 20, 16)
         root.setSpacing(14)
 
-        device_title = QLabel("设备概览")
+        device_title = QLabel(tr("设备概览"))
         device_title.setObjectName("SectionTitle")
         root.addWidget(device_title)
         root.addWidget(self._build_device_card())
 
-        control_title = QLabel("手机控制")
+        control_title = QLabel(tr("手机控制"))
         control_title.setObjectName("SectionTitle")
         root.addWidget(control_title)
 
@@ -93,7 +95,7 @@ class OverviewPage(QWidget):
         self.control_panel.control_requested.connect(self.control_requested.emit)
         root.addWidget(self.control_panel)
 
-        screen_title = QLabel("屏幕控制")
+        screen_title = QLabel(tr("屏幕控制"))
         screen_title.setObjectName("SectionTitle")
         root.addWidget(screen_title)
 
@@ -106,17 +108,17 @@ class OverviewPage(QWidget):
         self.screen_card.record_requested.connect(self.record_requested.emit)
         root.addWidget(self.screen_card)
 
-        stats_title = QLabel("运行概况")
+        stats_title = QLabel(tr("运行概况"))
         stats_title.setObjectName("SectionTitle")
         root.addWidget(stats_title)
 
         summary = QGridLayout()
         summary.setHorizontalSpacing(12)
         summary.setVerticalSpacing(12)
-        self.adb_tile = self._metric_tile("usb", "ADB 服务", "检测中", "工具连接状态")
-        self.device_tile = self._metric_tile("phone", "在线设备", "0 / 0 台", "已授权设备数量")
-        self.casting_tile = self._metric_tile("monitor", "投屏中", "0 路", "正在运行的会话")
-        self.scan_tile = self._metric_tile("refresh", "最近扫描", "等待扫描", "自动 / 手动扫描结果")
+        self.adb_tile = self._metric_tile("usb", tr("ADB 服务"), tr("检测中"), tr("工具连接状态"))
+        self.device_tile = self._metric_tile("phone", tr("在线设备"), tr("0 / 0 台"), tr("已授权设备数量"))
+        self.casting_tile = self._metric_tile("monitor", tr("投屏中"), tr("0 路"), tr("正在运行的会话"))
+        self.scan_tile = self._metric_tile("refresh", tr("最近扫描"), tr("等待扫描"), tr("自动 / 手动扫描结果"))
         summary.addWidget(self.adb_tile[0], 0, 0)
         summary.addWidget(self.device_tile[0], 0, 1)
         summary.addWidget(self.casting_tile[0], 1, 0)
@@ -127,20 +129,20 @@ class OverviewPage(QWidget):
         summary.setRowStretch(1, 1)
         root.addLayout(summary)
 
-        actions_title = QLabel("常用操作")
+        actions_title = QLabel(tr("常用操作"))
         actions_title.setObjectName("SectionTitle")
         root.addWidget(actions_title)
 
         action_grid = QGridLayout()
         action_grid.setHorizontalSpacing(12)
         action_grid.setVerticalSpacing(12)
-        scan_card = self._action_card("立即扫描设备", "使用内置 ADB 检测已连接手机", "refresh")
+        scan_card = self._action_card(tr("立即扫描设备"), tr("使用内置 ADB 检测已连接手机"), "refresh")
         scan_card.clicked.connect(self.scan_requested)
-        manage_card = self._action_card("进入设备管理", "查看设备信息与编码器能力", "phone")
+        manage_card = self._action_card(tr("进入设备管理"), tr("查看设备信息与编码器能力"), "phone")
         manage_card.clicked.connect(self.manage_requested)
-        cast_card = self._action_card("调整投屏配置", "设置编码、分辨率与音频", "monitor")
+        cast_card = self._action_card(tr("调整投屏配置"), tr("设置编码、分辨率与音频"), "monitor")
         cast_card.clicked.connect(self.cast_requested)
-        help_card = self._action_card("设备连接帮助", "检查 USB 调试与授权问题", "help")
+        help_card = self._action_card(tr("设备连接帮助"), tr("检查 USB 调试与授权问题"), "help")
         help_card.clicked.connect(self.help_requested)
         action_grid.addWidget(scan_card, 0, 0)
         action_grid.addWidget(manage_card, 0, 1)
@@ -245,7 +247,7 @@ class OverviewPage(QWidget):
                 item.widget().deleteLater()
 
     def _make_small_card(self, device: DeviceInfo, state: str) -> QFrame:
-        """单行紧凑卡片：机型图标 + 名称 + 开始投屏。"""
+        tr("单行紧凑卡片：机型图标 + 名称 + 开始投屏。")
         from core.device_info import device_screen_kind
 
         kind = device_screen_kind(device)  # phone / tablet
@@ -275,7 +277,7 @@ class OverviewPage(QWidget):
         row.addWidget(name, 1)
 
         online = device.state == "device"
-        start_btn = QPushButton("开始投屏" if online else "不可用")
+        start_btn = QPushButton(tr("开始投屏") if online else tr("不可用"))
         start_btn.setObjectName("PrimaryButton")
         start_btn.setFixedHeight(28)
         start_btn.setMinimumWidth(78)
@@ -336,10 +338,10 @@ class OverviewPage(QWidget):
         self.adb_tile[1].setText(text)
 
     def set_devices(self, devices: int, online: int) -> None:
-        self.device_tile[1].setText(f"{online} / {devices} 台")
+        self.device_tile[1].setText(tr("{} / {} 台").format(online, devices))
 
     def set_casting(self, count: int) -> None:
-        self.casting_tile[1].setText(f"{count} 路")
+        self.casting_tile[1].setText(tr("{} 路").format(count))
 
     def set_scan(self, text: str) -> None:
         self.scan_tile[1].setText(text)

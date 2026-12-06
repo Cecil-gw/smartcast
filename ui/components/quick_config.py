@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
@@ -32,8 +34,8 @@ class QuickConfigPanel(QWidget):
         root.setSpacing(14)
 
         self.parameters_section = SettingsSection(
-            "投屏参数",
-            "设置默认投屏参数；保存后应用到当前已连接设备。",
+            tr("投屏参数"),
+            tr("设置默认投屏参数；保存后应用到当前已连接设备。"),
             "chip",
         )
         root.addWidget(self.parameters_section)
@@ -50,19 +52,19 @@ class QuickConfigPanel(QWidget):
         grid.setVerticalSpacing(12)
         self.param_cells = []
         self._compact_parameters: bool | None = None
-        self.codec = self._combo([("自动选择", "auto"), ("H.264", "H.264"), ("H.265", "H.265")])
+        self.codec = self._combo([(tr("自动选择"), "auto"), ("H.264", "H.264"), ("H.265", "H.265")])
         self.codec.setMinimumWidth(230)
         self.resolution = self._combo([
-            ("原始分辨率", "original"),
-            ("自动", "auto"),
+            (tr("原始分辨率"), "original"),
+            (tr("自动"), "auto"),
             ("1080p", "1080"),
             ("720p", "720"),
             ("1440p", "1440"),
             ("2560", "2560"),
         ])
-        self.fps = self._combo([("不限制 (0)", 0), ("30 FPS", 30), ("60 FPS", 60), ("90 FPS", 90), ("120 FPS", 120)])
+        self.fps = self._combo([(tr("不限制 (0)"), 0), ("30 FPS", 30), ("60 FPS", 60), ("90 FPS", 90), ("120 FPS", 120)])
         self.fps.setMinimumWidth(230)
-        self.fps.setToolTip("超过设备刷新率或编码能力会掉帧；建议 0（不限）或 60。")
+        self.fps.setToolTip(tr("超过设备刷新率或编码能力会掉帧；建议 0（不限）或 60。"))
         self.bitrate = QSpinBox()
         self.bitrate.setMinimumWidth(230)
         self.bitrate.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -70,10 +72,10 @@ class QuickConfigPanel(QWidget):
         self.bitrate.setSuffix(" Mbps")
         self.bitrate.setValue(8)
         self.param_cells = [
-            (self._field("编码格式", self.codec), 0, 0),
-            (self._field("分辨率", self.resolution), 0, 1),
-            (self._field("最大帧率", self.fps), 1, 0),
-            (self._field("视频码率", self.bitrate), 1, 1),
+            (self._field(tr("编码格式"), self.codec), 0, 0),
+            (self._field(tr("分辨率"), self.resolution), 0, 1),
+            (self._field(tr("最大帧率"), self.fps), 1, 0),
+            (self._field(tr("视频码率"), self.bitrate), 1, 1),
         ]
         self.resolution.setMinimumWidth(230)
         self._layout_parameters(False)
@@ -83,9 +85,9 @@ class QuickConfigPanel(QWidget):
         audio_row.setSpacing(10)
         audio_column = QVBoxLayout()
         audio_column.setSpacing(2)
-        audio_title = QLabel("音频转发")
+        audio_title = QLabel(tr("音频转发"))
         audio_title.setObjectName("InfoValue")
-        audio_hint = QLabel("将手机媒体音频转发到电脑；关闭后仅投屏画面")
+        audio_hint = QLabel(tr("将手机媒体音频转发到电脑；关闭后仅投屏画面"))
         audio_hint.setObjectName("Caption")
         audio_column.addWidget(audio_title)
         audio_column.addWidget(audio_hint)
@@ -100,17 +102,17 @@ class QuickConfigPanel(QWidget):
 
     def _build_presets(self) -> None:
         self.preset_section = SettingsSection(
-            "快捷预设",
-            "选择常用场景后参数会自动填入上方投屏参数。",
+            tr("快捷预设"),
+            tr("选择常用场景后参数会自动填入上方投屏参数。"),
             "bolt",
         )
         root_layout = self.layout()
         root_layout.addWidget(self.preset_section)
         body = self.preset_section.body
         presets = (
-            ("流畅优先", "自动编码 · 原始分辨率 · 不限帧率", {"video_codec": "auto", "resolution": "original", "fps": 0, "bitrate_mbps": 8, "audio": True}),
-            ("均衡模式", "自动编码 · 1080p · 60 FPS · 12 Mbps", {"video_codec": "auto", "resolution": "1080", "fps": 60, "bitrate_mbps": 12, "audio": True}),
-            ("清晰优先", "H.265 · 原始分辨率 · 60 FPS · 20 Mbps", {"video_codec": "H.265", "resolution": "original", "fps": 60, "bitrate_mbps": 20, "audio": True}),
+            (tr("流畅优先"), tr("自动编码 · 原始分辨率 · 不限帧率"), {"video_codec": "auto", "resolution": "original", "fps": 0, "bitrate_mbps": 8, "audio": True}),
+            (tr("均衡模式"), tr("自动编码 · 1080p · 60 FPS · 12 Mbps"), {"video_codec": "auto", "resolution": "1080", "fps": 60, "bitrate_mbps": 12, "audio": True}),
+            (tr("清晰优先"), tr("H.265 · 原始分辨率 · 60 FPS · 20 Mbps"), {"video_codec": "H.265", "resolution": "original", "fps": 60, "bitrate_mbps": 20, "audio": True}),
         )
         for title, hint, params in presets:
             row = QHBoxLayout()
@@ -123,7 +125,7 @@ class QuickConfigPanel(QWidget):
             note.setObjectName("Caption")
             text.addWidget(name)
             text.addWidget(note)
-            use = QPushButton("使用")
+            use = QPushButton(tr("使用"))
             use.setObjectName("GhostButton")
             use.setCursor(Qt.PointingHandCursor)
             use.clicked.connect(lambda checked=False, p=params: self._use_preset(p))
@@ -134,7 +136,7 @@ class QuickConfigPanel(QWidget):
             divider.setObjectName("Divider")
             divider.setFixedHeight(1)
             body.addWidget(divider)
-        note = QLabel("使用预设后仍需点击“保存并应用”才会写入设备配置。")
+        note = QLabel(tr("使用预设后仍需点击“保存并应用”才会写入设备配置。"))
         note.setObjectName("Caption")
         note.setWordWrap(True)
         body.addWidget(note)
@@ -143,13 +145,13 @@ class QuickConfigPanel(QWidget):
         root_layout = self.layout()
         footer = QHBoxLayout()
         footer.setSpacing(10)
-        reset = QPushButton("恢复性能默认")
+        reset = QPushButton(tr("恢复性能默认"))
         reset.setObjectName("LinkButton")
         reset.setCursor(Qt.PointingHandCursor)
         reset.clicked.connect(self.reset_to_performance_defaults)
         footer.addWidget(reset)
         footer.addStretch(1)
-        apply_button = QPushButton("保存并应用")
+        apply_button = QPushButton(tr("保存并应用"))
         apply_button.setObjectName("PrimaryButton")
         apply_button.setIcon(icon("check", "#FFFFFF", 15))
         apply_button.setIconSize(QSize(15, 15))
@@ -205,7 +207,7 @@ class QuickConfigPanel(QWidget):
 
     def _use_preset(self, parameters: dict) -> None:
         self.load(parameters)
-        self._set_status("预设已载入，点击“保存并应用”后生效", "muted")
+        self._set_status(tr("预设已载入，点击“保存并应用”后生效"), "muted")
 
     def load(self, parameters: dict) -> None:
         self._set_combo_data(self.codec, parameters.get("video_codec", "auto"))
@@ -228,7 +230,7 @@ class QuickConfigPanel(QWidget):
 
     def reset_to_performance_defaults(self) -> None:
         self.load({"video_codec": "auto", "resolution": "original", "fps": 0, "bitrate_mbps": 8, "audio": True})
-        self._set_status("已恢复性能优先默认值，点击保存后生效", "muted")
+        self._set_status(tr("已恢复性能优先默认值，点击保存后生效"), "muted")
 
     def _set_status(self, text: str, tone: str = "muted") -> None:
         self.status_label.setText(text)
@@ -236,7 +238,7 @@ class QuickConfigPanel(QWidget):
         repolish(self.status_label)
 
     def show_saved(self) -> None:
-        self._set_status("已保存并应用", "success")
+        self._set_status(tr("已保存并应用"), "success")
 
     def _apply(self) -> None:
         self.applied.emit(self.parameters())

@@ -17,8 +17,8 @@ class AdbError(Exception):
 # ADB 服务端异常（客户端/服务端握手失败、服务未运行、端口被占用等）
 SERVER_FAULT_MARKERS = (
     "protocol fault",
-    "timed out",
-    "timeout",
+    # 注意：本地客户端超时（"Command timed out"）不算服务端故障——
+    # 拉取大文件占用 USB 时扫描会超时，重启服务会误杀正在进行的传输
     "failed to check server version",
     "couldn't read status",
     "connection reset",
@@ -196,13 +196,22 @@ class AdbManager:
             return False
 
     def devices(self) -> list[RawDevice]:
-        code, output, error = run_command([self.adb_path, "devices", "-l"], 8)
+        # 拉取大文件占用 USB 时扫描可能超时：20 秒超时 + 失败自动重试一次
+        code, output, error = run_command([self.adb_path, "devices", "-l"], 20)
+        timed_out = code == 124
         if code == 127 or "executable not found" in (error or "").lower():
             # 路径失效：自动回退并重试一次
             if self.ensure_adb_path():
-                code, output, error = run_command([self.adb_path, "devices", "-l"], 8)
-        if code != 0:
+                code, output, error = run_command([self.adb_path, "devices", "-l"], 20)
+        if code != 0 and not timed_out:
             raise AdbError(error or f"ADB devices failed ({code})")
+        if code != 0:
+            # 超时：等待 1.5 秒重试一次（USB 通道可能被大文件传输占满）
+            import time
+            time.sleep(1.5)
+            code, output, error = run_command([self.adb_path, "devices", "-l"], 25)
+            if code != 0:
+                raise AdbError(error or "ADB devices timed out")
         result: list[RawDevice] = []
         for line in output.splitlines()[1:]:
             parts = line.split()

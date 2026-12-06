@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
@@ -31,9 +33,9 @@ class CastSettingsPage(QWidget):
 
         title_column = QVBoxLayout()
         title_column.setSpacing(3)
-        title = QLabel("投屏设置")
+        title = QLabel(tr("投屏设置"))
         title.setObjectName("PageTitle")
-        subtitle = QLabel("设置默认投屏参数，保存后应用到已连接设备")
+        subtitle = QLabel(tr("设置默认投屏参数，保存后应用到已连接设备"))
         subtitle.setObjectName("PageSubtitle")
         title_column.addWidget(title)
         title_column.addWidget(subtitle)

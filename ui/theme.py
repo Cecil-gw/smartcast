@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -460,7 +462,7 @@ MAX_DECODE_EDGE = 2560
 
 @dataclass(frozen=True)
 class BackgroundSpec:
-    """一个页面的背景配置（集中管理，不在页面中硬编码路径）。"""
+    tr("一个页面的背景配置（集中管理，不在页面中硬编码路径）。")
 
     key: str
     mode: str = MODE_RIGHT
@@ -507,7 +509,7 @@ BASE_COLORS = {
 
 
 class BackgroundColorLayer(QWidget):
-    """纯色 + 主题遮罩的最底层，永远不透明，保证页面切换无白色闪烁。"""
+    tr("纯色 + 主题遮罩的最底层，永远不透明，保证页面切换无白色闪烁。")
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -534,7 +536,7 @@ class BackgroundColorLayer(QWidget):
 
 
 class BackgroundLayer(QWidget):
-    """绘制背景图片的最底层控件；始终忽略鼠标事件。"""
+    tr("绘制背景图片的最底层控件；始终忽略鼠标事件。")
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -641,7 +643,7 @@ class BackgroundLayer(QWidget):
         self.update()
 
     def _target_rect(self) -> QRect:
-        """按显示模式与位置计算图片绘制区域（保持比例）。"""
+        tr("按显示模式与位置计算图片绘制区域（保持比例）。")
         if self._source is None or self._source.isNull():
             return QRect()
         area = self.rect()
@@ -742,7 +744,7 @@ class BackgroundLayer(QWidget):
 
 
 class BackgroundManager(QObject):
-    """页面背景的加载、缓存与切换。"""
+    tr("页面背景的加载、缓存与切换。")
 
     background_changed = Signal(str)
 
@@ -916,7 +918,7 @@ class BackgroundManager(QObject):
         """窗口尺寸变化时驱动背景图缩放过渡（400ms）。
 
         拖拽缩放会连续触发该回调，这里做防抖：尺寸稳定 160ms 后才播放一次，
-        避免动画被反复重启造成背景"抖动"。
+        避免动画被反复重启造成背景tr("抖动")。
         """
         if not hasattr(self, "_resize_timer"):
             self._resize_timer = QTimer(self)
@@ -938,7 +940,7 @@ class BackgroundManager(QObject):
                 layer.animate_zoom(ratio, duration=400, enabled=True)
 
     def set_animations_enabled(self, enabled: bool) -> None:
-        """同步动画开关到各绘制层（关闭后缩放立即生效，无过渡）。"""
+        tr("同步动画开关到各绘制层（关闭后缩放立即生效，无过渡）。")
         self.animations_enabled = bool(enabled)
         for layer in (self.layer, self.fade_layer):
             layer._animations_enabled = self.animations_enabled
@@ -950,7 +952,7 @@ class BackgroundManager(QObject):
         self.fade_layer.set_theme(self.theme)
 
     def stop_animations(self) -> None:
-        """停止所有背景动画（窗口关闭时调用，避免析构阶段回调）。"""
+        tr("停止所有背景动画（窗口关闭时调用，避免析构阶段回调）。")
         try:
             self._fade_anim.stop()
             self._fade_out_anim.stop()

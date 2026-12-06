@@ -10,6 +10,7 @@ from ui.components.wheel_guard import WheelGuard
 from ui.main_window import MainWindow
 from ui.theme import stylesheet_for
 from utils.config_manager import ConfigManager
+from utils.i18n import tr
 
 
 def resource_path(relative: str) -> Path:
@@ -42,16 +43,32 @@ def _set_taskbar_identity() -> None:
         pass
 
 
+_MUTEX_HANDLE = None
+
+
+def _release_single_instance_mutex() -> None:
+    """显式释放单实例互斥体，供应用重启流程在退出前调用。"""
+    global _MUTEX_HANDLE
+    if _MUTEX_HANDLE is not None and sys.platform == "win32":
+        try:
+            ctypes.windll.kernel32.CloseHandle(_MUTEX_HANDLE)
+        except Exception:
+            pass
+        _MUTEX_HANDLE = None
+
+
 def _ensure_single_instance() -> bool:
     """通过命名互斥体确保同时只能运行一个 SmartCast 实例。
 
     第二个实例启动时会弹窗提示并自动退出，避免两个 adb 服务端互相冲突。
     """
+    global _MUTEX_HANDLE
     if sys.platform != "win32":
         return True
     try:
-        handle = ctypes.windll.kernel32.CreateMutexW(None, False, "SmartCast_SingleInstance_Mutex")
+        _MUTEX_HANDLE = ctypes.windll.kernel32.CreateMutexW(None, False, "SmartCast_SingleInstance_Mutex")
         if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            _MUTEX_HANDLE = None
             return False
     except Exception:
         return True  # 互斥体创建失败时保守放行，不阻断启动
@@ -66,9 +83,9 @@ def main() -> int:
 
         _ct.windll.user32.MessageBoxW(
             None,
-            "SmartCast 已经在运行中。\n"
-            "请使用已打开的窗口，或先关闭它再启动新实例。\n\n"
-            "（多个实例会互相抢占 ADB 服务端，导致设备扫描失败）",
+            tr("SmartCast 已经在运行中。\n") +
+            tr("请使用已打开的窗口，或先关闭它再启动新实例。\n\n") +
+            tr("（多个实例会互相抢占 ADB 服务端，导致设备扫描失败）"),
             "SmartCast",
             0x40 | 0x30,  # MB_ICONINFORMATION | MB_SETFOREGROUND
         )

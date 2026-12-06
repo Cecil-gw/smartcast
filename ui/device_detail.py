@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QTextEdit, QVBoxLayout
 
@@ -12,7 +14,7 @@ class DeviceDetailDialog(QDialog):
 
     def __init__(self, device: DeviceInfo, codecs, parent=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("设备详情")
+        self.setWindowTitle(tr("设备详情"))
         self.resize(640, 560)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 18)
@@ -28,18 +30,20 @@ class DeviceDetailDialog(QDialog):
         text.setReadOnly(True)
         hardware = [item for item in codecs if item.hardware]
         software = [item for item in codecs if not item.hardware]
-        hardware_lines = "\n".join(f"  {item.codec} · {item.encoder}" for item in hardware) or "  暂无"
-        software_lines = "\n".join(f"  {item.codec} · {item.encoder}" for item in software) or "  暂无"
+        hardware_lines = "\n".join(f"  {item.codec} · {item.encoder}" for item in hardware) or tr("  暂无")
+        software_lines = "\n".join(f"  {item.codec} · {item.encoder}" for item in software) or tr("  暂无")
         text.setPlainText(
-            f"厂商：{device.manufacturer}\n品牌：{device.brand}\n型号：{device.model}\n"
-            f"Android：{device.android_version} (SDK {device.sdk})\n序列号：{device.serial}\n"
-            f"状态：{device.state}\n分辨率：{device.resolution}\n密度：{device.density}\n\n"
-            f"硬件编码器：\n{hardware_lines}\n\n软件编码器：\n{software_lines}"
+            tr("厂商：{}\n品牌：{}\n型号：{}\nAndroid：{} (SDK {})\n序列号：{}\n状态：{}\n分辨率：{}\n密度：{}\n\n硬件编码器：\n{}\n\n软件编码器：\n{}").format(
+                device.manufacturer, device.brand, device.model,
+                device.android_version, device.sdk, device.serial,
+                device.state, device.resolution, device.density,
+                hardware_lines, software_lines,
+            )
         )
         layout.addWidget(text, 1)
         actions = QHBoxLayout()
         actions.addStretch()
-        close = QPushButton("关闭")
+        close = QPushButton(tr("关闭"))
         close.setObjectName("PrimaryButton")
         close.setIcon(icon("check", "#FFFFFF", 14))
         close.setIconSize(QSize(14, 14))

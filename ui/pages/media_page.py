@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from utils.i18n import tr
+
 import os
 import subprocess
 from datetime import datetime
@@ -55,7 +57,7 @@ class MediaRecordRow(QFrame):
         name.setWordWrap(True)
         exists = record.exists()
         detail = f"{record.device_name} · {record.serial} · {record.created} · {record.size / 1024:.0f} KB"
-        status_text = "" if exists else " · 文件不存在"
+        status_text = "" if exists else tr(" · 文件不存在")
         detail += status_text
         detail_label = QLabel(detail)
         detail_label.setObjectName("Caption")
@@ -64,7 +66,7 @@ class MediaRecordRow(QFrame):
         info.addWidget(detail_label)
         row.addLayout(info, 1)
 
-        self.status_pill = StatusPill("存在" if exists else "缺失", "success" if exists else "warning")
+        self.status_pill = StatusPill(tr("存在") if exists else tr("缺失"), "success" if exists else "warning")
         row.addWidget(self.status_pill, 0, Qt.AlignTop)
         outer.addLayout(row)
 
@@ -72,10 +74,10 @@ class MediaRecordRow(QFrame):
         actions.setSpacing(6)
         actions.addStretch(1)
         for text, icon_name2, cb in (
-            ("打开", "screen", self.open_requested),
-            ("打开目录", "folder", self.open_folder_requested),
-            ("删除记录", "trash", self.delete_record_requested),
-            ("删除文件", "trash", self.delete_file_requested),
+            (tr("打开"), "screen", self.open_requested),
+            (tr("打开目录"), "folder", self.open_folder_requested),
+            (tr("删除记录"), "trash", self.delete_record_requested),
+            (tr("删除文件"), "trash", self.delete_file_requested),
         ):
             button = QPushButton(text)
             button.setObjectName("GhostButton")
@@ -105,9 +107,9 @@ class MediaPage(QWidget):
         header_row = QHBoxLayout()
         title_column = QVBoxLayout()
         title_column.setSpacing(3)
-        title = QLabel("媒体管理")
+        title = QLabel(tr("媒体管理"))
         title.setObjectName("PageTitle")
-        subtitle = QLabel("截图与录屏的历史记录，按设备和类型筛选")
+        subtitle = QLabel(tr("截图与录屏的历史记录，按设备和类型筛选"))
         subtitle.setObjectName("PageSubtitle")
         title_column.addWidget(title)
         title_column.addWidget(subtitle)
@@ -116,7 +118,7 @@ class MediaPage(QWidget):
         self.filter_device = QComboBox()
         self.filter_device.setMinimumWidth(160)
         self.filter_type = QComboBox()
-        self.filter_type.addItems(["全部类型", "截图", "录屏"])
+        self.filter_type.addItems([tr("全部类型"), tr("截图"), tr("录屏")])
         self.filter_device.currentIndexChanged.connect(self.refresh)
         self.filter_type.currentIndexChanged.connect(self.refresh)
         header_row.addWidget(self.filter_device)
@@ -131,7 +133,7 @@ class MediaPage(QWidget):
         self.rows_layout = QVBoxLayout(self.host)
         self.rows_layout.setContentsMargins(0, 0, 4, 0)
         self.rows_layout.setSpacing(10)
-        self.empty_label = QLabel("暂无媒体记录。在设备详情页使用截图/录屏功能。")
+        self.empty_label = QLabel(tr("暂无媒体记录。在设备详情页使用截图/录屏功能。"))
         self.empty_label.setObjectName("Caption")
         self.empty_label.setAlignment(Qt.AlignCenter)
         self.rows_layout.addWidget(self.empty_label)
@@ -151,7 +153,7 @@ class MediaPage(QWidget):
         current = self.filter_device.currentText()
         self.filter_device.blockSignals(True)
         self.filter_device.clear()
-        self.filter_device.addItem("全部设备")
+        self.filter_device.addItem(tr("全部设备"))
         self.filter_device.addItems(devices)
         if current in devices:
             self.filter_device.setCurrentText(current)

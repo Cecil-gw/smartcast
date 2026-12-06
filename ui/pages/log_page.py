@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 import html
 import re
 from pathlib import Path
@@ -56,9 +58,9 @@ class LogPage(QWidget):
         header.setSpacing(10)
         title_column = QVBoxLayout()
         title_column.setSpacing(3)
-        title = QLabel("运行日志")
+        title = QLabel(tr("运行日志"))
         title.setObjectName("PageTitle")
-        subtitle = QLabel("实时查看投屏、扫描和工具检测结果；完整日志保留在本地文件中")
+        subtitle = QLabel(tr("实时查看投屏、扫描和工具检测结果；完整日志保留在本地文件中"))
         subtitle.setObjectName("PageSubtitle")
         subtitle.setWordWrap(True)
         title_column.addWidget(title)
@@ -70,7 +72,7 @@ class LogPage(QWidget):
         actions_row = QHBoxLayout()
         actions_row.setSpacing(8)
 
-        self.open_button = QPushButton("打开目录")
+        self.open_button = QPushButton(tr("打开目录"))
         self.open_button.setIcon(icon("folder", COLORS["muted"], 15))
         self.open_button.setIconSize(QSize(15, 15))
         self.open_button.setCursor(Qt.PointingHandCursor)
@@ -78,7 +80,7 @@ class LogPage(QWidget):
         self.open_button.setMinimumHeight(30)
         actions_row.addWidget(self.open_button)
 
-        self.export_button = QPushButton("导出")
+        self.export_button = QPushButton(tr("导出"))
         self.export_button.setIcon(icon("export", COLORS["muted"], 15))
         self.export_button.setIconSize(QSize(15, 15))
         self.export_button.setCursor(Qt.PointingHandCursor)
@@ -86,7 +88,7 @@ class LogPage(QWidget):
         self.export_button.setMinimumHeight(30)
         actions_row.addWidget(self.export_button)
 
-        self.clear_button = QPushButton("清空界面")
+        self.clear_button = QPushButton(tr("清空界面"))
         self.clear_button.setObjectName("GhostButton")
         self.clear_button.setIcon(icon("trash", COLORS["muted"], 15))
         self.clear_button.setIconSize(QSize(15, 15))
@@ -105,33 +107,33 @@ class LogPage(QWidget):
         filter_layout.setHorizontalSpacing(10)
         filter_layout.setVerticalSpacing(8)
 
-        level_title = QLabel("级别")
+        level_title = QLabel(tr("级别"))
         level_title.setObjectName("InfoLabel")
         filter_layout.addWidget(level_title, 0, 0)
         self.level_filter = QComboBox()
-        for label, value in (("全部", "ALL"), ("INFO", "INFO"), ("WARNING", "WARNING"), ("ERROR", "ERROR")):
+        for label, value in ((tr("全部"), "ALL"), ("INFO", "INFO"), ("WARNING", "WARNING"), ("ERROR", "ERROR")):
             self.level_filter.addItem(label, value)
         self.level_filter.setCurrentIndex(0)
         self.level_filter.currentIndexChanged.connect(self.refresh_view)
         filter_layout.addWidget(self.level_filter, 0, 1)
 
-        search_title = QLabel("搜索")
+        search_title = QLabel(tr("搜索"))
         search_title.setObjectName("InfoLabel")
         filter_layout.addWidget(search_title, 1, 0)
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("搜索序列号、编码器或关键词")
+        self.search_edit.setPlaceholderText(tr("搜索序列号、编码器或关键词"))
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.textChanged.connect(self.refresh_view)
         filter_layout.addWidget(self.search_edit, 1, 1)
         filter_layout.setColumnStretch(1, 1)
 
-        auto_title = QLabel("自动滚动")
+        auto_title = QLabel(tr("自动滚动"))
         auto_title.setObjectName("InfoValue")
         self.auto_scroll = ToggleSwitch(True)
         filter_layout.addWidget(auto_title, 0, 2)
         filter_layout.addWidget(self.auto_scroll, 0, 3, Qt.AlignVCenter)
 
-        self.count_label = QLabel("0 条")
+        self.count_label = QLabel(tr("0 条"))
         self.count_label.setObjectName("Caption")
         self.count_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         filter_layout.addWidget(self.count_label, 1, 2, 1, 2)
@@ -140,7 +142,7 @@ class LogPage(QWidget):
         self.log_view = QTextEdit()
         self.log_view.setObjectName("LogView")
         self.log_view.setReadOnly(True)
-        self.log_view.setPlaceholderText("等待运行事件…")
+        self.log_view.setPlaceholderText(tr("等待运行事件…"))
         root.addWidget(self.log_view, 1)
 
         footer = QHBoxLayout()
@@ -149,7 +151,7 @@ class LogPage(QWidget):
         self.path_label.setObjectName("Caption")
         footer.addWidget(self.path_label)
         footer.addStretch()
-        tip = QLabel("界面最多保留 500 条，导出时使用当前筛选结果")
+        tip = QLabel(tr("界面最多保留 500 条，导出时使用当前筛选结果"))
         tip.setObjectName("Caption")
         footer.addWidget(tip)
         root.addLayout(footer)
@@ -178,7 +180,7 @@ class LogPage(QWidget):
     def clear_log(self) -> None:
         self._lines.clear()
         self.log_view.clear()
-        self.count_label.setText("0 条")
+        self.count_label.setText(tr("0 条"))
 
     def visible_lines(self) -> list[str]:
         keyword = self.search_edit.text().strip().lower()
@@ -197,7 +199,7 @@ class LogPage(QWidget):
 
     def refresh_view(self, only_append: bool = False) -> None:
         lines = self.visible_lines()
-        self.count_label.setText(f"{len(lines)} 条")
+        self.count_label.setText(tr("{} 条").format(len(lines)))
         if only_append and len(lines) == len(self._lines):
             line = lines[-1] if lines else ""
             self._append_html(line)

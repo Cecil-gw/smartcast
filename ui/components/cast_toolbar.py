@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
@@ -19,14 +21,14 @@ class CastToolBar(QWidget):
     record_requested = Signal(str)
 
     BUTTONS = (
-        ("back", "返回", "back"),
-        ("home", "主页", "home"),
-        ("recent", "多任务", "list"),
-        ("volume_up", "音量+", "bolt"),
-        ("volume_down", "音量-", "moon"),
-        ("mute", "静音", "close"),
-        ("wakeup", "唤醒", "sun"),
-        ("lock", "锁屏", "screen"),
+        ("back", tr("返回"), "back"),
+        ("home", tr("主页"), "home"),
+        ("recent", tr("多任务"), "list"),
+        ("volume_up", tr("音量+"), "bolt"),
+        ("volume_down", tr("音量-"), "moon"),
+        ("mute", tr("静音"), "close"),
+        ("wakeup", tr("唤醒"), "sun"),
+        ("lock", tr("锁屏"), "screen"),
     )
 
     def __init__(self, serial: str, recording: bool = False, parent=None) -> None:
@@ -56,7 +58,7 @@ class CastToolBar(QWidget):
         # row 1: keys + cast enhancements
         row1 = QHBoxLayout()
         row1.setSpacing(4)
-        label = QLabel("控制")
+        label = QLabel(tr("控制"))
         label.setObjectName("Caption")
         row1.addWidget(label)
 
@@ -64,16 +66,16 @@ class CastToolBar(QWidget):
             row1.addWidget(self._button(action, text, icon_name,
                                         lambda checked=False, a=action: self.action_requested.emit(self.serial, a)))
 
-        fullscreen = self._button("fullscreen", "全屏", "screen",
+        fullscreen = self._button("fullscreen", tr("全屏"), "screen",
                                   lambda checked=False: self.fullscreen_requested.emit(self.serial))
         fullscreen.setMinimumWidth(56)
         row1.addWidget(fullscreen)
-        record_text = "停止录屏" if recording else "录屏"
+        record_text = tr("停止录屏") if recording else tr("录屏")
         self.record_button = self._button("record", record_text, "bolt",
                                           lambda checked=False: self.record_requested.emit(self.serial))
         self.record_button.setMinimumWidth(84)
         row1.addWidget(self.record_button)
-        screenshot = self._button("screenshot", "截图", "copy",
+        screenshot = self._button("screenshot", tr("截图"), "copy",
                                   lambda checked=False: self.screenshot_requested.emit(self.serial))
         screenshot.setMinimumWidth(64)
         row1.addWidget(screenshot)
@@ -82,11 +84,11 @@ class CastToolBar(QWidget):
         # row 2: screen controls
         row2 = QHBoxLayout()
         row2.setSpacing(6)
-        screen_label = QLabel("屏幕")
+        screen_label = QLabel(tr("屏幕"))
         screen_label.setObjectName("Caption")
         row2.addWidget(screen_label)
 
-        self.auto_box = QCheckBox("自动")
+        self.auto_box = QCheckBox(tr("自动"))
         self.auto_box.toggled.connect(
             lambda on: self.screen_op_requested.emit(
                 self.serial, "set_auto_brightness" if on else "get_info", None)
@@ -108,21 +110,21 @@ class CastToolBar(QWidget):
         self.brightness_value.setFixedWidth(28)
         row2.addWidget(self.brightness_value)
 
-        for mode, text in (("auto", "自动旋转"), ("portrait", "竖屏"), ("landscape", "横屏")):
+        for mode, text in (("auto", tr("自动旋转")), ("portrait", tr("竖屏")), ("landscape", tr("横屏"))):
             button = self._button(f"rot_{mode}", text, "refresh",
                                   lambda checked=False, m=mode: self.screen_op_requested.emit(
                                       self.serial, "set_rotation", m))
             button.setMinimumWidth(78)
             row2.addWidget(button)
 
-        always = self._button("always_on", "常亮", "sun",
+        always = self._button("always_on", tr("常亮"), "sun",
                               lambda checked=False: self.screen_op_requested.emit(self.serial, "always_on", None))
         always.setMinimumWidth(64)
         row2.addWidget(always)
-        restore = self._button("restore_all", "恢复", "refresh",
+        restore = self._button("restore_all", tr("恢复"), "refresh",
                                lambda checked=False: self.screen_op_requested.emit(self.serial, "restore_all", None))
         restore.setMinimumWidth(64)
-        restore.setToolTip("恢复全部原始屏幕设置")
+        restore.setToolTip(tr("恢复全部原始屏幕设置"))
         row2.addWidget(restore)
         column.addLayout(row2)
 
@@ -143,7 +145,7 @@ class CastToolBar(QWidget):
         return button
 
     def set_recording(self, recording: bool) -> None:
-        self.record_button.setText("停止录屏" if recording else "录屏")
+        self.record_button.setText(tr("停止录屏") if recording else tr("录屏"))
 
     def set_screen_info(self, info: dict) -> None:
         self.auto_box.blockSignals(True)

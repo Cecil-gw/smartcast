@@ -70,20 +70,20 @@ class WorkerRecoveryTests(unittest.TestCase):
         # 30 秒内不重复恢复
         self.assertEqual(self.adb.recover_server.call_count, first_calls)
 
-    def test_timeout_also_triggers_recovery(self) -> None:
-        """持续超时同样视为服务端异常，必须自动恢复（用户要求免手动）。"""
-        self.adb.devices.side_effect = [
-            AdbError("Command timed out"),
-            [RawDevice("S1", "device")],
-        ]
-        self.adb.recover_server.return_value = True
-        with mock.patch.object(self.worker.reader, "read") as reader:
-            from core.device_info import DeviceInfo
+    def test_single_timeout_does_not_restart_server(self) -> None:
+        """单次本地超时（如拉取大文件占用 USB）只重试，不重启 ADB 服务。"""
+        self.adb.devices.side_effect = AdbError("Command timed out")
+        self.worker.scan()
+        self.adb.recover_server.assert_not_called()
 
-            reader.return_value = DeviceInfo("S1", "device")
-            self.worker.scan()
+    def test_persistent_timeout_still_recovers(self) -> None:
+        """连续 3 次超时（服务端真挂了）仍触发兜底自动恢复。"""
+        self.adb.devices.side_effect = AdbError("Command timed out")
+        self.adb.recover_server.return_value = True
+        self.worker.scan()
+        self.worker.scan()
+        self.worker.scan()
         self.adb.recover_server.assert_called_once()
-        self.assertEqual(self.adb.devices.call_count, 2)
 
     def test_second_failure_escalates_to_hard_reset(self) -> None:
         """一级恢复没解决时，下一次自动升级为彻底重置。"""

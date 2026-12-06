@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -28,7 +30,7 @@ FORM_LABEL_WIDTH = 96
 
 
 class TransferPage(QWidget):
-    """文件传输页：可视化选择、真实多文件传输与文件级进度。"""
+    tr("文件传输页：可视化选择、真实多文件传输与文件级进度。")
 
     send_requested = Signal(str, list, str)
     pull_requested = Signal(str, list, str)
@@ -53,10 +55,10 @@ class TransferPage(QWidget):
         scroll.setWidget(content)
         outer.addWidget(scroll)
 
-        title = QLabel("文件传输")
+        title = QLabel(tr("文件传输"))
         title.setObjectName("PageTitle")
         root.addWidget(title)
-        subtitle = QLabel("电脑与手机之间双向传输文件，手机端路径全部通过可视化目录浏览选择")
+        subtitle = QLabel(tr("电脑与手机之间双向传输文件，手机端路径全部通过可视化目录浏览选择"))
         subtitle.setObjectName("PageSubtitle")
         subtitle.setWordWrap(True)
         root.addWidget(subtitle)
@@ -79,7 +81,7 @@ class TransferPage(QWidget):
         layout.setHorizontalSpacing(12)
         layout.setVerticalSpacing(7)
 
-        label = QLabel("目标设备")
+        label = QLabel(tr("目标设备"))
         label.setObjectName("FormLabel")
         label.setFixedWidth(FORM_LABEL_WIDTH)
         layout.addWidget(label, 0, 0)
@@ -103,18 +105,18 @@ class TransferPage(QWidget):
         layout.setContentsMargins(18, 14, 18, 14)
         layout.setSpacing(9)
 
-        title = QLabel("发送到手机")
+        title = QLabel(tr("发送到手机"))
         title.setObjectName("GuideSectionTitle")
         layout.addWidget(title)
 
         dir_row = QHBoxLayout()
         dir_row.setSpacing(8)
-        dir_row.addWidget(self._form_label("目标目录"))
+        dir_row.addWidget(self._form_label(tr("目标目录")))
         self.remote_edit = QLineEdit(DEFAULT_REMOTE_DIR)
         self.remote_edit.setReadOnly(True)
         self.remote_edit.setMinimumHeight(32)
         dir_row.addWidget(self.remote_edit, 1)
-        self.pick_dir_btn = QPushButton("选择目录…")
+        self.pick_dir_btn = QPushButton(tr("选择目录…"))
         self.pick_dir_btn.setObjectName("GhostButton")
         self.pick_dir_btn.setIcon(icon("folder", COLORS["muted"], 14))
         self.pick_dir_btn.setIconSize(QSize(14, 14))
@@ -124,27 +126,27 @@ class TransferPage(QWidget):
 
         file_row = QHBoxLayout()
         file_row.setSpacing(8)
-        file_row.addWidget(self._form_label("电脑文件"))
-        choose_btn = QPushButton("选择文件…")
+        file_row.addWidget(self._form_label(tr("电脑文件")))
+        choose_btn = QPushButton(tr("选择文件…"))
         choose_btn.setObjectName("GhostButton")
         choose_btn.setIcon(icon("copy", COLORS["muted"], 14))
         choose_btn.setIconSize(QSize(14, 14))
         choose_btn.clicked.connect(self._choose_files)
         file_row.addWidget(choose_btn)
-        self.clear_send_btn = QPushButton("清空列表")
+        self.clear_send_btn = QPushButton(tr("清空列表"))
         self.clear_send_btn.setObjectName("GhostButton")
         self.clear_send_btn.clicked.connect(self._clear_send_files)
         file_row.addWidget(self.clear_send_btn)
         file_row.addStretch(1)
         layout.addLayout(file_row)
 
-        self.send_list = TransferFileList("尚未选择要发送的电脑文件")
+        self.send_list = TransferFileList(tr("尚未选择要发送的电脑文件"))
         self.send_list.changed.connect(self._refresh_actions)
         layout.addWidget(self.send_list)
 
         send_row = QHBoxLayout()
         send_row.addStretch(1)
-        self.send_btn = QPushButton("发送到手机")
+        self.send_btn = QPushButton(tr("发送到手机"))
         self.send_btn.setObjectName("PrimaryButton")
         self.send_btn.setIcon(icon("export", "#FFFFFF", 14))
         self.send_btn.setIconSize(QSize(14, 14))
@@ -161,38 +163,38 @@ class TransferPage(QWidget):
         layout.setContentsMargins(18, 14, 18, 14)
         layout.setSpacing(9)
 
-        title = QLabel("从手机取回")
+        title = QLabel(tr("从手机取回"))
         title.setObjectName("GuideSectionTitle")
         layout.addWidget(title)
 
         choose_row = QHBoxLayout()
         choose_row.setSpacing(8)
-        choose_row.addWidget(self._form_label("手机文件"))
-        choose_btn = QPushButton("选择手机文件…")
+        choose_row.addWidget(self._form_label(tr("手机文件")))
+        choose_btn = QPushButton(tr("选择手机文件…"))
         choose_btn.setObjectName("GhostButton")
         choose_btn.setIcon(icon("phone", COLORS["muted"], 14))
         choose_btn.setIconSize(QSize(14, 14))
         choose_btn.clicked.connect(self._browse_remote_files)
         choose_row.addWidget(choose_btn)
-        self.clear_pull_btn = QPushButton("清空列表")
+        self.clear_pull_btn = QPushButton(tr("清空列表"))
         self.clear_pull_btn.setObjectName("GhostButton")
         self.clear_pull_btn.clicked.connect(self._clear_pull_files)
         choose_row.addWidget(self.clear_pull_btn)
         choose_row.addStretch(1)
         layout.addLayout(choose_row)
 
-        self.pull_list = TransferFileList("尚未选择要取回的手机文件")
+        self.pull_list = TransferFileList(tr("尚未选择要取回的手机文件"))
         self.pull_list.changed.connect(self._refresh_actions)
         layout.addWidget(self.pull_list)
 
         local_row = QHBoxLayout()
         local_row.setSpacing(8)
-        local_row.addWidget(self._form_label("保存到电脑"))
+        local_row.addWidget(self._form_label(tr("保存到电脑")))
         self.local_edit = QLineEdit(str(Path.home() / "Downloads" / "SmartCast"))
         self.local_edit.setReadOnly(True)
         self.local_edit.setMinimumHeight(32)
         local_row.addWidget(self.local_edit, 1)
-        local_btn = QPushButton("选择文件夹…")
+        local_btn = QPushButton(tr("选择文件夹…"))
         local_btn.setObjectName("GhostButton")
         local_btn.setIcon(icon("folder", COLORS["muted"], 14))
         local_btn.setIconSize(QSize(14, 14))
@@ -202,7 +204,7 @@ class TransferPage(QWidget):
 
         pull_row = QHBoxLayout()
         pull_row.addStretch(1)
-        self.pull_btn = QPushButton("取回到电脑")
+        self.pull_btn = QPushButton(tr("取回到电脑"))
         self.pull_btn.setObjectName("PrimaryButton")
         self.pull_btn.setIcon(icon("folder", "#FFFFFF", 14))
         self.pull_btn.setIconSize(QSize(14, 14))
@@ -220,11 +222,11 @@ class TransferPage(QWidget):
         layout.setSpacing(5)
 
         header = QHBoxLayout()
-        title = QLabel("传输状态")
+        title = QLabel(tr("传输状态"))
         title.setObjectName("SectionTitle")
         header.addWidget(title)
         header.addStretch(1)
-        self.progress_label = QLabel("空闲")
+        self.progress_label = QLabel(tr("空闲"))
         self.progress_label.setObjectName("InfoLabel")
         header.addWidget(self.progress_label)
         layout.addLayout(header)
@@ -257,7 +259,7 @@ class TransferPage(QWidget):
         self.remote_edit.setEnabled(has)
         self.local_edit.setEnabled(has)
         self.pick_dir_btn.setEnabled(has and not self._busy)
-        self.device_hint.setText(f"serial：{serial}" if serial else "没有在线设备")
+        self.device_hint.setText(f"serial：{serial}" if serial else tr("没有在线设备"))
         self._refresh_actions()
 
     def set_devices(self, devices: list) -> None:
@@ -270,7 +272,7 @@ class TransferPage(QWidget):
             kind = "Wi-Fi" if getattr(device, "connection_type", "") in {"wifi", "Wi-Fi"} else "USB"
             self.device_combo.addItem(f"{name} · {kind} · {device.serial}", device.serial)
         if not online:
-            self.device_combo.addItem("没有在线设备", None)
+            self.device_combo.addItem(tr("没有在线设备"), None)
         elif current:
             index = self.device_combo.findData(current)
             if index >= 0:
@@ -307,12 +309,12 @@ class TransferPage(QWidget):
         added = self.pull_list.add_items(items)
         if added:
             total = self.pull_list.count()
-            self.set_idle(f"已选择 {total} 个手机文件，等待取回")
+            self.set_idle(tr("已选择 {} 个手机文件，等待取回").format(len(self.pull_items)))
         self._refresh_actions()
 
     # ------------------------------------------------------------------
     def _choose_files(self) -> None:
-        files, _ = QFileDialog.getOpenFileNames(self, "选择要发送到手机的文件")
+        files, _ = QFileDialog.getOpenFileNames(self, tr("选择要发送到手机的文件"))
         if not files:
             return
         items = []
@@ -328,16 +330,16 @@ class TransferPage(QWidget):
             })
         added = self.send_list.add_items(items)
         if added:
-            self.set_idle(f"已选择 {self.send_list.count()} 个电脑文件，等待发送")
+            self.set_idle(tr("已选择 {} 个电脑文件，等待发送").format(len(self.send_items)))
         self._refresh_actions()
 
     def _clear_send_files(self) -> None:
         self.send_list.clear()
-        self.set_idle("发送列表已清空")
+        self.set_idle(tr("发送列表已清空"))
 
     def _clear_pull_files(self) -> None:
         self.pull_list.clear()
-        self.set_idle("取回列表已清空")
+        self.set_idle(tr("取回列表已清空"))
 
     def _pick_remote_dir(self) -> None:
         serial = self.current_serial()
@@ -351,7 +353,7 @@ class TransferPage(QWidget):
 
     def _choose_local_dir(self) -> None:
         target = QFileDialog.getExistingDirectory(
-            self, "选择保存到电脑的目录", self.local_edit.text()
+            self, tr("选择保存到电脑的目录"), self.local_edit.text()
         )
         if target:
             self.local_edit.setText(target)
@@ -398,10 +400,10 @@ class TransferPage(QWidget):
         self._busy = busy
         self.device_combo.setEnabled(not busy)
         if busy:
-            verb = "发送" if phase == "sending" else "取回"
+            verb = tr("发送") if phase == "sending" else tr("取回")
             self.progress_bar.setValue(0)
-            self.progress_label.setText(f"{verb}准备中…")
-            self.speed_label.setText(f"共 {total} 个文件，使用现有 ADB 传输流程")
+            self.progress_label.setText(tr("{}准备中…").format(verb))
+            self.speed_label.setText(tr("共 {} 个文件，使用现有 ADB 传输流程").format(total))
         self._refresh_actions()
 
     def update_progress(self, payload: dict) -> None:
@@ -412,10 +414,10 @@ class TransferPage(QWidget):
         percent = max(0, min(100, int((current - 1) * 100 / total)))
         self.progress_bar.setValue(percent)
         phase = payload.get("phase", "")
-        verb = "正在发送" if phase == "sending" else "正在取回"
-        name = payload.get("name") or "文件"
+        verb = tr("正在发送") if phase == "sending" else tr("正在取回")
+        name = payload.get("name") or tr("文件")
         self.progress_label.setText(f"{verb}：{name}")
-        self.speed_label.setText(f"文件 {current}/{total} · 文件级进度")
+        self.speed_label.setText(tr("文件 {}/{} · 文件级进度").format(current, total))
 
     def finish_transfer(self, phase: str, result: TransferResult) -> None:
         if phase == "sending":
@@ -429,34 +431,34 @@ class TransferPage(QWidget):
         self.device_combo.setEnabled(True)
         self.progress_bar.setValue(100 if result.succeeded else 0)
         if result.succeeded > 0:
-            skipped = f"，跳过 {result.skipped} 个" if result.skipped else ""
-            verb = "发送" if phase == "sending" else "取回"
+            skipped = tr("，跳过 {} 个").format(result.skipped) if result.skipped else ""
+            verb = tr("发送") if phase == "sending" else tr("取回")
             if result.failed:
                 self.progress_label.setText(
-                    f"{verb}部分完成：成功 {result.succeeded} 个，失败 {result.failed} 个{skipped}"
+                    tr("{}部分完成：成功 {} 个，失败 {} 个{}").format(verb, result.succeeded, result.failed, skipped)
                 )
-                self.speed_label.setText("失败项目已保留，可修正后重试")
+                self.speed_label.setText(tr("失败项目已保留，可修正后重试"))
             else:
                 self.progress_label.setText(
-                    f"✓ {verb}完成：成功 {result.succeeded} 个{skipped}"
+                    tr("✓ {}完成：成功 {} 个{}").format(verb, result.succeeded, skipped)
                 )
                 self.speed_label.setText("")
         elif result.skipped and not result.failed:
-            verb = "发送" if phase == "sending" else "取回"
-            self.progress_label.setText(f"{verb}未执行：跳过了 {result.skipped} 个同名文件")
+            verb = tr("发送") if phase == "sending" else tr("取回")
+            self.progress_label.setText(tr("{}未执行：跳过了 {} 个同名文件").format(verb, result.skipped))
             self.speed_label.setText("")
         else:
-            detail = "；".join(result.messages[:2]) or "没有文件完成传输"
-            self.progress_label.setText(f"传输失败：{detail}")
+            detail = "；".join(result.messages[:2]) or tr("没有文件完成传输")
+            self.progress_label.setText(tr("传输失败：{}").format(detail))
             self.speed_label.setText(
-                f"成功 {result.succeeded} 个，失败 {result.failed} 个"
+                tr("成功 {} 个，失败 {} 个").format(result.succeeded, result.failed)
             )
         self._refresh_actions()
 
     def set_idle(self, message: str) -> None:
         self.progress_label.setText(message)
         self.speed_label.setText("")
-        if message.startswith(("✓", "已")) and "等待" not in message:
+        if message.startswith(("✓", tr("已"))) and tr("等待") not in message:
             self.progress_bar.setValue(100)
-        elif "等待" in message:
+        elif tr("等待") in message:
             self.progress_bar.setValue(0)

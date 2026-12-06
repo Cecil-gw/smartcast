@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -78,18 +80,18 @@ class TransferFileRow(QFrame):
         remove.setObjectName("IconButton")
         remove.setIcon(icon("close", COLORS["muted"], 13))
         remove.setIconSize(QSize(13, 13))
-        remove.setToolTip("移除")
+        remove.setToolTip(tr("移除"))
         remove.setCursor(Qt.PointingHandCursor)
         remove.clicked.connect(lambda: self.remove_requested.emit(self.key))
         row.addWidget(remove)
 
 
 class TransferFileList(QWidget):
-    """发送与取回共用的多文件列表，保留各项真实源路径。"""
+    tr("发送与取回共用的多文件列表，保留各项真实源路径。")
 
     changed = Signal()
 
-    def __init__(self, empty_text: str = "尚未选择文件", parent=None) -> None:
+    def __init__(self, empty_text: str = tr("尚未选择文件"), parent=None) -> None:
         super().__init__(parent)
         self._empty_text = empty_text
         self._items: dict[str, dict] = {}
@@ -194,7 +196,7 @@ class TransferFileList(QWidget):
         self.list_widget.setVisible(visible)
         if visible:
             self.summary_label.setText(
-                f"已选择 {count} 个文件，共 {format_size(self.total_size())}"
+                tr("已选择 {} 个文件，共 {}").format(self.total_count(), format_size(self.total_size()))
             )
         else:
             self.summary_label.setText(self._empty_text)

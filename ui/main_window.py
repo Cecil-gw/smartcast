@@ -79,6 +79,7 @@ from ui.pages.settings_page import SettingsPage
 from ui.settings_dialog import DeviceSettingsDialog
 from ui.theme import BackgroundManager, stylesheet_for
 from utils.config_manager import ConfigManager
+from utils.i18n import set_language, tr, tr, tr, tr
 from utils.logger import LOG_DIR, setup_logger
 from utils.system_utils import resolve_tool
 from workers.detection_worker import EncoderDetectionThread
@@ -121,7 +122,12 @@ class MainWindow(QMainWindow):
     def __init__(self, config: ConfigManager | None = None) -> None:
         super().__init__()
         self.logger = setup_logger()
+        self._language_rebuild_timer = QTimer(self)
+        self._language_rebuild_timer.setSingleShot(True)
+        self._language_rebuild_timer.setInterval(600)
+        self._language_rebuild_timer.timeout.connect(self._rebuild_for_language)
         self.config = config or ConfigManager()
+        set_language(self.config.settings.get("language", "zh"))
         self.adb = AdbManager(self.config.settings["adb_path"])
         self.detector = EncoderDetector(self.adb)
         self.scrcpy = ScrcpyManager(
@@ -381,7 +387,7 @@ class MainWindow(QMainWindow):
                 self._fallback_notices.pop(serial, None)
                 self.scrcpy.mark_device_offline(serial)
                 self.scrcpy.stop(serial)
-                self.toast.show_message(f"设备已断开：{info.manufacturer} {info.model}", "warning")
+                self.toast.show_message(tr("设备已断开：{} {}").format(info.manufacturer, info.model), "warning")
             if self.detail_serial in removed:
                 self.show_device_page()
 
@@ -401,7 +407,7 @@ class MainWindow(QMainWindow):
 
         online = sum(1 for device in devices if device.state == "device")
         self.header.set_device_count(len(devices))
-        self.device_page.count_pill.setText(f"{online} 台在线" if devices else "暂无设备")
+        self.device_page.count_pill.setText(tr("{} 台在线").format(online) if devices else tr("暂无设备"))
         self.status_bar.set_casting_count(self._active_cast_count())
         self.overview_page.set_devices(len(devices), online)
         self.overview_page.set_casting(self._active_cast_count())
@@ -413,35 +419,35 @@ class MainWindow(QMainWindow):
             state = self.cast_states.get(primary.serial, "idle")
             self.overview_page.set_primary_device(primary, self.codecs.get(primary.serial, []), state)
         now = QTime.currentTime().toString("HH:mm:ss")
-        scan_ok = message == "设备扫描完成"
+        scan_ok = message == tr("设备扫描完成")
         was_ok = self._last_scan_ok
         if scan_ok:
-            adb_text = "ADB 已连接"
+            adb_text = tr("ADB 已连接")
             self.header.set_adb_status(True, adb_text)
-            self.device_page.set_adb_status(True, "ADB 服务正常")
-            self.status_bar.set_adb(True, "ADB 已连接")
-            self.status_bar.set_scan(f"扫描完成 · {now}")
+            self.device_page.set_adb_status(True, tr("ADB 服务正常"))
+            self.status_bar.set_adb(True, tr("ADB 已连接"))
+            self.status_bar.set_scan(tr("扫描完成 · {}").format(now))
             self.overview_page.set_adb(True, adb_text)
-            self.overview_page.set_scan(f"扫描完成 · {now}")
+            self.overview_page.set_scan(tr("扫描完成 · {}").format(now))
             if was_ok is False:
-                self.status_bar.set_message("ADB 连接已恢复", "success")
-            elif self.status_bar.message_label.text() in {"", "就绪", "正在初始化 ADB..."}:
-                self.status_bar.set_message("设备扫描完成")
-            if self.settings_page.adb_status.text().startswith("尚未检测") or "失败" in self.settings_page.adb_status.text():
-                self.settings_page.set_adb_status(True, "ADB 服务正常")
+                self.status_bar.set_message(tr("ADB 连接已恢复"), "success")
+            elif self.status_bar.message_label.text() in {"", tr("就绪"), tr("正在初始化 ADB...")}:
+                self.status_bar.set_message(tr("设备扫描完成"))
+            if self.settings_page.adb_status.text().startswith(tr("尚未检测")) or tr("失败") in self.settings_page.adb_status.text():
+                self.settings_page.set_adb_status(True, tr("ADB 服务正常"))
             self._last_scan_ok = True
         else:
-            adb_text = "ADB 异常"
+            adb_text = tr("ADB 异常")
             self.header.set_adb_status(False, adb_text)
-            self.device_page.set_adb_status(False, "ADB 服务异常")
-            self.status_bar.set_adb(False, "ADB 异常")
-            self.status_bar.set_scan(f"扫描失败 · {now}")
+            self.device_page.set_adb_status(False, tr("ADB 服务异常"))
+            self.status_bar.set_adb(False, tr("ADB 异常"))
+            self.status_bar.set_scan(tr("扫描失败 · {}").format(now))
             self.overview_page.set_adb(False, adb_text)
-            self.overview_page.set_scan(f"扫描失败 · {now}")
-            self.status_bar.set_message("ADB 扫描失败，请检查 ADB 路径", "error")
+            self.overview_page.set_scan(tr("扫描失败 · {}").format(now))
+            self.status_bar.set_message(tr("ADB 扫描失败，请检查 ADB 路径"), "error")
             self.settings_page.set_adb_status(False, message)
             if self._last_scan_ok is not False:
-                self.toast.show_message("ADB 扫描失败，请检查 ADB 路径或设备连接", "error")
+                self.toast.show_message(tr("ADB 扫描失败，请检查 ADB 路径或设备连接"), "error")
             self._last_scan_ok = False
         if self._active_cast_count():
             self._update_scan_status()
@@ -475,15 +481,15 @@ class MainWindow(QMainWindow):
                 self.start_cast(serial)
             else:
                 self._set_cast_state(serial, "error")
-                self.status_bar.set_message("未检测到 H.264/H.265 视频编码器", "error")
-                self.toast.show_message("该设备未检测到可用的 H.264/H.265 编码器", "error")
+                self.status_bar.set_message(tr("未检测到 H.264/H.265 视频编码器"), "error")
+                self.toast.show_message(tr("该设备未检测到可用的 H.264/H.265 编码器"), "error")
 
     def start_cast(self, serial: str) -> None:
         device = self.current_devices.get(serial)
         if not device:
             return
         if device.state != "device":
-            self.toast.show_message("设备未授权或已离线，暂时无法投屏", "warning")
+            self.toast.show_message(tr("设备未授权或已离线，暂时无法投屏"), "warning")
             return
         if self.cast_states.get(serial) in {"starting", "running", "stopping", "detecting"}:
             return
@@ -492,7 +498,7 @@ class MainWindow(QMainWindow):
         if not candidates:
             self.pending_starts.add(serial)
             self._set_cast_state(serial, "detecting")
-            self.status_bar.set_message("正在检测设备编码器…", "warning")
+            self.status_bar.set_message(tr("正在检测设备编码器…"), "warning")
             if serial not in self.detection_threads:
                 self._detect_codecs(device, force=True)
             return
@@ -504,8 +510,8 @@ class MainWindow(QMainWindow):
             used_fallback = selected is not None
         if selected is None:
             self._set_cast_state(serial, "error")
-            self.status_bar.set_message("当前设备不支持所选编码格式", "error")
-            self.toast.show_message("当前设备不支持所选编码格式，请更换编码器", "error")
+            self.status_bar.set_message(tr("当前设备不支持所选编码格式"), "error")
+            self.toast.show_message(tr("当前设备不支持所选编码格式，请更换编码器"), "error")
             return
         effective = effective_cast_parameters(device, candidates, parameters, selected.codec)
         if effective.reason:
@@ -522,12 +528,12 @@ class MainWindow(QMainWindow):
         )
         if not ok:
             self._set_cast_state(serial, "error")
-            self.status_bar.set_message("scrcpy 启动失败，请检查程序路径", "error")
-            self.toast.show_message("scrcpy 启动失败，请检查内置程序或授权状态", "error")
+            self.status_bar.set_message(tr("scrcpy 启动失败，请检查程序路径"), "error")
+            self.toast.show_message(tr("scrcpy 启动失败，请检查内置程序或授权状态"), "error")
             return
         self._fallback_notices[serial] = used_fallback
         self._set_cast_state(serial, "starting")
-        self.status_bar.set_message(f"正在启动 {selected.codec} 投屏…")
+        self.status_bar.set_message(tr("正在启动 {} 投屏…").format(selected.codec))
         self._begin_cast_scan_mode()
 
     def _scrcpy_started(self, serial: str) -> None:
@@ -540,10 +546,10 @@ class MainWindow(QMainWindow):
         self._set_cast_state(serial, "running")
         fallback = self._fallback_notices.pop(serial, False)
         if fallback:
-            self.toast.show_message("请求的编码器不可用，已自动使用兼容编码器", "warning")
+            self.toast.show_message(tr("请求的编码器不可用，已自动使用兼容编码器"), "warning")
         else:
-            self.toast.show_message("投屏已启动", "success")
-        self.status_bar.set_message("投屏运行中", "success")
+            self.toast.show_message(tr("投屏已启动"), "success")
+        self.status_bar.set_message(tr("投屏运行中"), "success")
         self._begin_cast_scan_mode()
 
     def _scrcpy_failed(self, serial: str, message: str) -> None:
@@ -559,18 +565,18 @@ class MainWindow(QMainWindow):
         if state not in {"starting", "running"}:
             return
         self._set_cast_state(serial, "stopping")
-        self.status_bar.set_message("正在停止投屏…", "warning")
+        self.status_bar.set_message(tr("正在停止投屏…"), "warning")
         self.scrcpy.stop(serial)
 
     def _casting_stopped(self, serial: str, code: int) -> None:
         if serial in self.current_devices:
             self._set_cast_state(serial, "idle" if code == 0 else "error")
         if code == 0:
-            self.status_bar.set_message("投屏已停止")
-            self.toast.show_message("投屏已停止", "info")
+            self.status_bar.set_message(tr("投屏已停止"))
+            self.toast.show_message(tr("投屏已停止"), "info")
         else:
-            self.status_bar.set_message(f"投屏进程异常退出，错误码 {code}", "error")
-            self.toast.show_message(f"投屏进程异常退出（{code}）；可尝试在设置中切换渲染后端", "error")
+            self.status_bar.set_message(tr("投屏进程异常退出，错误码 {}").format(code), "error")
+            self.toast.show_message(tr("投屏进程异常退出（{}）；可尝试在设置中切换渲染后端").format(code), "error")
         self._restore_scan_interval_if_idle()
 
     def _set_cast_state(self, serial: str, state: str) -> None:
@@ -602,14 +608,14 @@ class MainWindow(QMainWindow):
         active = any(state in {"starting", "running", "stopping"} for state in self.cast_states.values())
         if active:
             if self.casting_scan_interval <= 0:
-                self.status_bar.set_scan("投屏期间暂停扫描")
-                self.device_page.scan_chip.setText("投屏期间暂停扫描")
+                self.status_bar.set_scan(tr("投屏期间暂停扫描"))
+                self.device_page.scan_chip.setText(tr("投屏期间暂停扫描"))
             else:
-                self.status_bar.set_scan(f"投屏期间扫描 · {self.casting_scan_interval}s")
-                self.device_page.scan_chip.setText(f"投屏扫描 · {self.casting_scan_interval}s")
+                self.status_bar.set_scan(tr("投屏期间扫描 · {}s").format(self.casting_scan_interval))
+                self.device_page.scan_chip.setText(tr("投屏扫描 · {}s").format(self.casting_scan_interval))
         else:
             self.status_bar.set_scan(
-                f"自动扫描 · {self.base_scan_interval}s" if self.auto_scan_enabled else "自动扫描已暂停"
+                tr("自动扫描 · {}s").format(self.base_scan_interval) if self.auto_scan_enabled else tr("自动扫描已暂停")
             )
             self.device_page.set_auto_scan(self.auto_scan_enabled, self.base_scan_interval)
 
@@ -641,7 +647,7 @@ class MainWindow(QMainWindow):
 
     def _run_screen_op(self, serial: str, op: str, value) -> None:
         if serial in self._screen_threads:
-            self.toast.show_message("该设备正在执行屏幕操作，请稍候", "warning")
+            self.toast.show_message(tr("该设备正在执行屏幕操作，请稍候"), "warning")
             return
         thread = ScreenCommandThread(
             self.screen, serial, op, self._screen_backup(serial),
@@ -658,8 +664,8 @@ class MainWindow(QMainWindow):
 
     def _on_screen_result(self, serial: str, payload, error: str) -> None:
         if error:
-            self.toast.show_message(f"屏幕操作失败：{error}", "error")
-            self.status_bar.set_message(f"屏幕操作失败：{error}", "error")
+            self.toast.show_message(tr("屏幕操作失败：{}").format(error), "error")
+            self.status_bar.set_message(tr("屏幕操作失败：{}").format(error), "error")
             return
         self._persist_screen_backup(serial)
         if self.overview_page._device is not None and self.overview_page._device.serial == serial:
@@ -669,20 +675,20 @@ class MainWindow(QMainWindow):
             toolbar.set_screen_info(payload)
         if payload:
             if "restored" in payload:
-                self.toast.show_message("已恢复原始屏幕设置", "success")
+                self.toast.show_message(tr("已恢复原始屏幕设置"), "success")
             elif "orientation" in payload:
-                self.toast.show_message(f"旋转模式：{payload['orientation']}", "success")
+                self.toast.show_message(tr("旋转模式：{}").format(payload['orientation']), "success")
             elif "brightness" in payload and payload["brightness"] == -1:
-                self.toast.show_message("已切换为自动亮度", "success")
+                self.toast.show_message(tr("已切换为自动亮度"), "success")
             elif "screen_off_timeout" in payload and payload["screen_off_timeout"] == 2147483647:
-                self.toast.show_message("屏幕常亮已开启", "success")
+                self.toast.show_message(tr("屏幕常亮已开启"), "success")
             elif "screen_off_timeout" in payload:
-                self.toast.show_message("已恢复原始休眠时间", "success")
+                self.toast.show_message(tr("已恢复原始休眠时间"), "success")
 
     def _start_screen_off_cast(self, serial: str) -> None:
         device = self.current_devices.get(serial)
         if device is None:
-            self.toast.show_message("设备不在线", "error")
+            self.toast.show_message(tr("设备不在线"), "error")
             return
         parameters = self.config.device_config(serial)["parameters"]
         serial_requested = str(parameters.get("video_codec", "auto"))
@@ -691,7 +697,7 @@ class MainWindow(QMainWindow):
         if selected is None and serial_requested.lower() != "auto":
             selected = self.detector.optimize(device, "auto", candidates)
         if selected is None:
-            self.toast.show_message("当前设备不支持可用编码格式", "error")
+            self.toast.show_message(tr("当前设备不支持可用编码格式"), "error")
             return
         effective = effective_cast_parameters(device, candidates, parameters, selected.codec)
         if effective.reason:
@@ -709,18 +715,18 @@ class MainWindow(QMainWindow):
         )
         if ok:
             self._set_cast_state(serial, "starting")
-            self.toast.show_message("熄屏投屏启动中，手机屏幕将关闭", "success")
+            self.toast.show_message(tr("熄屏投屏启动中，手机屏幕将关闭"), "success")
             self._begin_cast_scan_mode()
 
     def _toggle_fullscreen(self, serial: str) -> None:
         if not self.scrcpy.is_running(serial):
-            self.toast.show_message("该设备当前没有投屏会话", "warning")
+            self.toast.show_message(tr("该设备当前没有投屏会话"), "warning")
             return
         if self.scrcpy.toggle_fullscreen(serial):
-            state = "全屏" if self.scrcpy.is_fullscreen(serial) else "窗口"
-            self.toast.show_message(f"已切换为{state}模式", "success")
+            state = tr("全屏") if self.scrcpy.is_fullscreen(serial) else tr("窗口")
+            self.toast.show_message(tr("已切换为{}模式").format(state), "success")
         else:
-            self.toast.show_message("未找到投屏窗口，请确认投屏正在运行", "error")
+            self.toast.show_message(tr("未找到投屏窗口，请确认投屏正在运行"), "error")
 
     def _on_sessions_changed(self) -> None:
         if self.stack.currentWidget() is self.sessions_page:
@@ -729,35 +735,35 @@ class MainWindow(QMainWindow):
     def _take_screenshot(self, serial: str) -> None:
         device = self.current_devices.get(serial)
         if device is None:
-            self.toast.show_message("设备不在线，无法截图", "error")
+            self.toast.show_message(tr("设备不在线，无法截图"), "error")
             return
         for thread in self._media_threads:
             if isinstance(thread, ScreenshotThread) and thread.serial == serial:
-                self.toast.show_message("正在截图，请稍候", "warning")
+                self.toast.show_message(tr("正在截图，请稍候"), "warning")
                 return
         thread = ScreenshotThread(self.media, serial, device.model, self)
         thread.finished_with_result.connect(lambda record, error: self._on_screenshot_done(serial, record, error))
         thread.finished.connect(lambda t=thread: self._media_threads.discard(t))
         self._media_threads.add(thread)
         thread.start()
-        self.status_bar.set_message("正在截图 ...")
+        self.status_bar.set_message(tr("正在截图 ..."))
 
     def _on_screenshot_done(self, serial: str, record, error: str) -> None:
         if error:
-            self.toast.show_message(f"截图失败：{error}", "error")
-            self.status_bar.set_message(f"截图失败：{error}", "error")
+            self.toast.show_message(tr("截图失败：{}").format(error), "error")
+            self.status_bar.set_message(tr("截图失败：{}").format(error), "error")
             return
-        self.toast.show_message(f"截图已保存：{record.file_name}", "success")
-        self.status_bar.set_message(f"截图已保存：{record.path}", "success")
+        self.toast.show_message(tr("截图已保存：{}").format(record.file_name), "success")
+        self.status_bar.set_message(tr("截图已保存：{}").format(record.path), "success")
 
     def _toggle_recording(self, serial: str) -> None:
         if serial in self._media_threads:
-            self.toast.show_message("录屏操作正在执行，请稍候", "warning")
+            self.toast.show_message(tr("录屏操作正在执行，请稍候"), "warning")
             return
         action = "stop" if serial in self._recording_serials else "start"
         device = self.current_devices.get(serial)
         if action == "start" and device is None:
-            self.toast.show_message("设备不在线，无法录屏", "error")
+            self.toast.show_message(tr("设备不在线，无法录屏"), "error")
             return
         device_name = device.model if device else serial
         thread = RecordControlThread(self.media, serial, device_name, self.scrcpy.scrcpy_path, action, self)
@@ -767,20 +773,20 @@ class MainWindow(QMainWindow):
         thread.finished.connect(lambda t=thread: self._media_threads.discard(t))
         self._media_threads.add(thread)
         thread.start()
-        self.status_bar.set_message("正在处理录屏 ...")
+        self.status_bar.set_message(tr("正在处理录屏 ..."))
 
     def _on_record_done(self, serial: str, action: str, ok: bool, message: str, record) -> None:
         if not ok:
-            self.toast.show_message(f"录屏操作失败：{message}", "error")
-            self.status_bar.set_message(f"录屏操作失败：{message}", "error")
+            self.toast.show_message(tr("录屏操作失败：{}").format(message), "error")
+            self.status_bar.set_message(tr("录屏操作失败：{}").format(message), "error")
             return
         if action == "start":
             self._recording_serials.add(serial)
-            self.toast.show_message(f"录屏已开始（无声模式）：{record.file_name}", "success")
+            self.toast.show_message(tr("录屏已开始（无声模式）：{}").format(record.file_name), "success")
         else:
             self._recording_serials.discard(serial)
             size_kb = (record.size / 1024) if record else 0
-            self.toast.show_message(f"录屏已保存：{record.file_name if record else ''}（{size_kb:.0f} KB）", "success")
+            self.toast.show_message(tr("录制已保存：{}（{} KB）").format(record.file_name if record else '', round(size_kb)), "success")
         self.overview_page.set_recording(serial, serial in self._recording_serials)
         toolbar = self._cast_toolbars.get(serial)
         if toolbar is not None:
@@ -788,7 +794,7 @@ class MainWindow(QMainWindow):
 
     def _open_media_file(self, record) -> None:
         if not record.exists():
-            self.toast.show_message("文件不存在，可能已被删除", "warning")
+            self.toast.show_message(tr("文件不存在，可能已被删除"), "warning")
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(record.path))
 
@@ -797,11 +803,11 @@ class MainWindow(QMainWindow):
         if Path(folder).is_dir():
             QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
         else:
-            self.toast.show_message("目录不存在", "warning")
+            self.toast.show_message(tr("目录不存在"), "warning")
 
     def _delete_media_record(self, record) -> None:
         if QMessageBox.question(
-            self, "删除记录", "仅删除这条历史记录？\n（不会删除媒体文件）",
+            self, tr("删除记录"), tr("仅删除这条历史记录？\n（不会删除媒体文件）"),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         ) == QMessageBox.Yes:
             self.media.delete_record(record)
@@ -809,12 +815,12 @@ class MainWindow(QMainWindow):
 
     def _delete_media_file(self, record) -> None:
         if QMessageBox.question(
-            self, "删除文件", f"确定要删除文件 {record.file_name} 吗？\n该操作不可恢复！",
+            self, tr("删除文件"), tr("确定要删除文件 {} 吗？\n该操作不可恢复！").format(record.file_name),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         ) == QMessageBox.Yes:
             try:
                 self.media.delete_file_and_record(record)
-                self.toast.show_message("文件与记录已删除", "info")
+                self.toast.show_message(tr("文件与记录已删除"), "info")
             except Exception as error:
                 self.toast.show_message(str(error), "error")
             self.media_page.set_records(self.media.load_history())
@@ -858,9 +864,9 @@ class MainWindow(QMainWindow):
 
     def _run_device_control(self, serial: str, action: str) -> None:
         if serial in self._control_threads:
-            self.toast.show_message("该设备正在执行控制操作，请稍候", "warning")
+            self.toast.show_message(tr("该设备正在执行控制操作，请稍候"), "warning")
             return
-        self.status_bar.set_message(f"正在发送：{serial}", "info")
+        self.status_bar.set_message(tr("正在发送：{}").format(serial), "info")
         thread = ControlCommandThread(self.control, serial, action, self)
         thread.finished_with_result.connect(
             lambda result: self._on_control_result(result)
@@ -899,9 +905,9 @@ class MainWindow(QMainWindow):
     def _connect_network_device(self, ip: str, port: int) -> None:
         serial = f'{ip}:{port}'
         if self._network_thread_busy(NetworkConnectThread, serial):
-            self.status_bar.set_message(f'{serial} 正在连接中，请稍候…', 'warning')
+            self.status_bar.set_message(tr("{} 正在连接中，请稍候…").format(serial), 'warning')
             return
-        self.status_bar.set_message(f'正在连接 {ip}:{port} …', 'info')
+        self.status_bar.set_message(tr("正在连接 {}:{} …").format(ip, port), "info")
         thread = NetworkConnectThread(self.network, ip, port, self)
         thread.finished_with_result.connect(lambda result: self._on_network_connect_result(ip, port, result))
         thread.finished.connect(lambda t=thread: self._network_threads.discard(t))
@@ -924,19 +930,19 @@ class MainWindow(QMainWindow):
             if self._network_dialog is not None:
                 self._network_dialog.show_result(True, message)
             self.request_scan()
-            verb = '已连接' if result.already_connected else '连接成功'
+            verb = tr('已连接') if result.already_connected else tr('连接成功')
             self.toast.show_message(f'{verb}：{ip}:{port}', 'success')
             self.status_bar.set_message(f'{verb} {ip}:{port}', 'success')
         else:
             if self._network_dialog is not None:
                 self._network_dialog.show_result(False, message, server_error=getattr(result, 'server_error', False))
-            self.toast.show_message(f'连接失败：{message}', 'error')
-            self.status_bar.set_message(f'连接失败：{message}', 'error')
+            self.toast.show_message(tr("连接失败：{}").format(message), "error")
+            self.status_bar.set_message(tr("连接失败：{}").format(message), "error")
 
     def _scan_lan(self) -> None:
         if any(isinstance(thread, LanScanThread) for thread in self._network_threads):
             return
-        self.status_bar.set_message('正在扫描局域网设备…', 'info')
+        self.status_bar.set_message(tr('正在扫描局域网设备…'), 'info')
         recent = list(self.config.settings.get('recent_network_addresses', []))
         thread = LanScanThread(self.network, 5555, self, recent=recent)
         thread.finished_with_result.connect(self._on_lan_scan_result)
@@ -956,22 +962,22 @@ class MainWindow(QMainWindow):
                     self._remember_network_address(host, int(port_text))
         if connected or already:
             total = len(connected) + len(already)
-            verb = '新连接' if connected else '已连接'
+            verb = tr('新连接') if connected else tr('已连接')
             detail = ', '.join(result.serial for result in (connected or already))
-            self.toast.show_message(f'扫描完成：{verb} {total} 台（{detail}）', 'success')
-            self.status_bar.set_message(f'扫描完成：{verb} {total} 台设备', 'success')
+            self.toast.show_message(tr("扫描完成：{} {} 台（{}）").format(verb, total, detail), "success")
+            self.status_bar.set_message(tr("扫描完成：{} {} 台设备").format(verb, total), "success")
         else:
-            self.status_bar.set_message('局域网扫描完成，未发现可连接设备', 'warning')
+            self.status_bar.set_message(tr('局域网扫描完成，未发现可连接设备'), 'warning')
         if self._network_dialog is not None and self._network_dialog.isVisible():
             self._network_dialog.show_scan_result(len(ips), len(connected) + len(already))
 
     def _disconnect_from_dialog(self, ip: str, port: int) -> None:
         if self._network_thread_busy(NetworkDisconnectThread, f'{ip}:{port}'):
-            self.status_bar.set_message('正在断开中，请稍候…', 'warning')
+            self.status_bar.set_message(tr('正在断开中，请稍候…'), 'warning')
             return
         if self._network_dialog is not None:
             self._network_dialog.set_busy(True)
-        self.status_bar.set_message(f'正在断开 {ip}:{port} …', 'warning')
+        self.status_bar.set_message(tr("正在断开 {}:{} …").format(ip, port), "warning")
         thread = NetworkDisconnectThread(self.network, ip, port, self)
         thread.finished_with_result.connect(
             lambda result, i=ip, p=port: self._on_dialog_disconnect_result(i, p, result)
@@ -984,18 +990,18 @@ class MainWindow(QMainWindow):
         if self._network_dialog is not None:
             self._network_dialog.set_busy(False)
         if result.success:
-            self.toast.show_message(f'已断开：{ip}:{port}', 'info')
-            self.status_bar.set_message(f'已断开 {ip}:{port}')
+            self.toast.show_message(tr("已断开：{}:{}").format(ip, port), "info")
+            self.status_bar.set_message(tr("已断开 {}:{}").format(ip, port))
         else:
-            self.toast.show_message(f'断开失败：{result.message}', 'error')
-            self.status_bar.set_message(f'断开失败：{result.message}', 'error')
+            self.toast.show_message(tr("断开失败：{}").format(result.message), "error")
+            self.status_bar.set_message(tr("断开失败：{}").format(result.message), "error")
         self.request_scan()
 
     def _restart_adb_server(self) -> None:
         if self._network_dialog is None:
             return
         self._network_dialog.set_restarting(True)
-        self.status_bar.set_message('正在启动 ADB Server…', 'warning')
+        self.status_bar.set_message(tr('正在启动 ADB Server…'), 'warning')
         thread = ServerRestartThread(self.network, self)
         thread.finished_with_result.connect(self._on_restart_server_result)
         thread.finished.connect(lambda t=thread: self._network_threads.discard(t))
@@ -1006,21 +1012,21 @@ class MainWindow(QMainWindow):
         if self._network_dialog is not None:
             self._network_dialog.show_restart_result(ok, message)
         if ok:
-            self.toast.show_message('ADB Server 已启动', 'success')
-            self.status_bar.set_message('ADB Server 已启动', 'success')
+            self.toast.show_message(tr('ADB Server 已启动'), 'success')
+            self.status_bar.set_message(tr('ADB Server 已启动'), 'success')
             self.request_scan()
         else:
-            self.toast.show_message(f'ADB Server 重启失败：{message}', 'error')
-            self.status_bar.set_message(f'ADB Server 重启失败：{message}', 'error')
+            self.toast.show_message(tr("ADB Server 重启失败：{}").format(message), "error")
+            self.status_bar.set_message(tr("ADB Server 重启失败：{}").format(message), "error")
 
     def _disconnect_network_device(self, serial: str) -> None:
         host, sep, port_text = serial.rpartition(':')
         if not sep or not host or not port_text.isdigit():
             return
         if self._network_thread_busy(NetworkDisconnectThread, serial):
-            self.status_bar.set_message(f'{serial} 正在断开中，请稍候…', 'warning')
+            self.status_bar.set_message(tr("{} 正在断开中，请稍候…").format(serial), "warning")
             return
-        self.status_bar.set_message(f'正在断开 {serial} …', 'warning')
+        self.status_bar.set_message(tr("正在断开 {} …").format(serial), "warning")
         thread = NetworkDisconnectThread(self.network, host, int(port_text), self)
         thread.finished_with_result.connect(lambda result: self._on_network_disconnect_result(serial, result))
         thread.finished.connect(lambda t=thread: self._network_threads.discard(t))
@@ -1029,16 +1035,16 @@ class MainWindow(QMainWindow):
 
     def _on_network_disconnect_result(self, serial: str, result) -> None:
         if result.success:
-            self.toast.show_message(f'已断开：{serial}', 'info')
-            self.status_bar.set_message(f'已断开 {serial}')
+            self.toast.show_message(tr("已断开：{}").format(serial), "info")
+            self.status_bar.set_message(tr("已断开 {}").format(serial))
         else:
-            self.toast.show_message(f'断开失败：{result.message}', 'error')
-            self.status_bar.set_message(f'断开失败：{result.message}', 'error')
+            self.toast.show_message(tr("断开失败：{}").format(result.message), "error")
+            self.status_bar.set_message(tr("断开失败：{}").format(result.message), "error")
         self.request_scan()
 
     def request_scan(self) -> None:
-        self.status_bar.set_scan("正在扫描…")
-        self.overview_page.set_scan("正在扫描…")
+        self.status_bar.set_scan(tr("正在扫描…"))
+        self.overview_page.set_scan(tr("正在扫描…"))
         QMetaObject.invokeMethod(self.worker, "scan", Qt.QueuedConnection)
 
     def _auto_scan_changed(self, enabled: bool) -> None:
@@ -1048,7 +1054,7 @@ class MainWindow(QMainWindow):
         self.device_page.set_auto_scan(enabled, self.base_scan_interval)
         QMetaObject.invokeMethod(self.worker, "set_enabled", Qt.QueuedConnection, Q_ARG(bool, enabled))
         self._update_scan_status()
-        self.toast.show_message("自动扫描已开启" if enabled else "自动扫描已暂停", "info")
+        self.toast.show_message(tr("自动扫描已开启") if enabled else tr("自动扫描已暂停"), "info")
 
     def apply_default_parameters(self, parameters: dict) -> None:
         serials = list(self.current_devices)
@@ -1057,8 +1063,8 @@ class MainWindow(QMainWindow):
         self.cast_page.load_defaults(self.config.settings["default_parameters"])
         self.cast_page.quick_config.show_saved()
         self.settings_page.load(self.config.settings)
-        self.status_bar.set_message("默认投屏参数已保存，下次投屏生效", "success")
-        self.toast.show_message("默认投屏参数已保存", "success")
+        self.status_bar.set_message(tr("默认投屏参数已保存，下次投屏生效"), "success")
+        self.toast.show_message(tr("默认投屏参数已保存"), "success")
 
     def save_device_defaults(self, serial: str) -> None:
         if serial not in self.current_devices:
@@ -1069,8 +1075,8 @@ class MainWindow(QMainWindow):
             return
         config["parameters"] = dialog.parameters()
         self.config.save()
-        self.status_bar.set_message("设备投屏设置已保存，下次投屏生效", "success")
-        self.toast.show_message("设备投屏设置已保存", "success")
+        self.status_bar.set_message(tr("设备投屏设置已保存，下次投屏生效"), "success")
+        self.toast.show_message(tr("设备投屏设置已保存，下次投屏生效"), "success")
 
     def show_details(self, serial: str) -> None:
         device = self.current_devices.get(serial)
@@ -1097,16 +1103,16 @@ class MainWindow(QMainWindow):
         if self.detail_serial == serial:
             self.detail_page.set_codecs_pending()
         self._detect_codecs(device, force=True)
-        self.status_bar.set_message("正在重新检测编码器…")
-        self.toast.show_message("正在重新检测设备编码器", "info")
+        self.status_bar.set_message(tr("正在重新检测编码器…"))
+        self.toast.show_message(tr("正在重新检测设备编码器"), "info")
 
     def copy_serial(self, serial: str) -> None:
         QApplication.clipboard().setText(serial)
-        self.status_bar.set_message("ADB 序列号已复制", "success")
-        self.toast.show_message("ADB 序列号已复制", "success", 1800)
+        self.status_bar.set_message(tr("ADB 序列号已复制"), "success")
+        self.toast.show_message(tr("ADB 序列号已复制"), "success", 1800)
 
     def _apply_page_background(self, index: int, animate: bool = True) -> None:
-        """页面切换只更新背景层，不重建任何页面或会话。"""
+        tr("页面切换只更新背景层，不重建任何页面或会话。")
         if not hasattr(self, "background"):
             return
         widget = self.stack.widget(index)
@@ -1138,7 +1144,7 @@ class MainWindow(QMainWindow):
         # 圆角由 RootShell 背景绘制，页面底部留 12px 让滚动条不侵入角落。
 
     def _apply_native_rounded_corners(self) -> None:
-        """使用 Windows DWM 原生圆角（Win11），避免遮罩裁切子控件。"""
+        tr("使用 Windows DWM 原生圆角（Win11），避免遮罩裁切子控件。")
         if sys.platform != "win32":
             return
         try:
@@ -1162,7 +1168,7 @@ class MainWindow(QMainWindow):
 
     # ---- 系统托盘 ---------------------------------------------------
     def _setup_tray(self) -> None:
-        """任务栏通知区域图标与快捷菜单（重启 ADB / 显示 / 退出）。"""
+        tr("任务栏通知区域图标与快捷菜单（重启 ADB / 显示 / 退出）。")
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         from utils.system_utils import resource_path
@@ -1172,15 +1178,17 @@ class MainWindow(QMainWindow):
         self.tray.setToolTip("SmartCast")
 
         menu = QMenu()
-        show_action = menu.addAction("显示主窗口")
+        show_action = menu.addAction(tr("显示主窗口"))
         show_action.triggered.connect(self._show_from_tray)
         menu.addSeparator()
-        adb_action = menu.addAction("重启 ADB 服务")
+        adb_action = menu.addAction(tr("重启 ADB 服务"))
         adb_action.triggered.connect(self._tray_restart_adb)
-        log_action = menu.addAction("打开日志目录")
+        restart_action = menu.addAction(tr("重启 SmartCast"))
+        restart_action.triggered.connect(self._restart_app)
+        log_action = menu.addAction(tr("打开日志目录"))
         log_action.triggered.connect(self.open_logs)
         menu.addSeparator()
-        quit_action = menu.addAction("退出 SmartCast")
+        quit_action = menu.addAction(tr("退出 SmartCast"))
         quit_action.triggered.connect(self._quit_from_tray)
 
         self.tray.setContextMenu(menu)
@@ -1200,17 +1208,17 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def _tray_restart_adb(self) -> None:
-        """托盘里的「重启 ADB 服务」：不依赖连接对话框。"""
+        tr("托盘里的「重启 ADB 服务」：不依赖连接对话框。")
         thread = ServerRestartThread(self.network, self)
         thread.finished_with_result.connect(self._on_tray_restart_result)
         thread.finished.connect(lambda: self._network_threads.discard(thread))
         self._network_threads.add(thread)
         thread.start()
         if hasattr(self, "tray"):
-            self.tray.showMessage("SmartCast", "正在重启 ADB 服务…", QSystemTrayIcon.Information, 2000)
+            self.tray.showMessage("SmartCast", tr("正在重启 ADB 服务…"), QSystemTrayIcon.Information, 2000)
 
     def _on_tray_restart_result(self, ok: bool, message: str) -> None:
-        text = "ADB 服务已启动" if ok else f"ADB 重启失败：{message}"
+        text = tr("ADB 服务已启动") if ok else tr("ADB 重启失败：{}").format(message)
         if hasattr(self, "tray"):
             self.tray.showMessage(
                 "SmartCast", text,
@@ -1229,7 +1237,7 @@ class MainWindow(QMainWindow):
         QApplication.quit()
 
     def _restore_window_geometry(self) -> None:
-        """恢复上次关闭时的窗口位置与大小（校验屏幕范围，避免恢复到屏幕外）。"""
+        tr("恢复上次关闭时的窗口位置与大小（校验屏幕范围，避免恢复到屏幕外）。")
         geometry = self.config.settings.get("window_geometry") or {}
         try:
             x = int(geometry["x"])
@@ -1253,7 +1261,7 @@ class MainWindow(QMainWindow):
             self.showMaximized()
 
     def _remember_window_geometry(self) -> None:
-        """记录当前窗口位置与大小，供下次启动恢复。"""
+        tr("记录当前窗口位置与大小，供下次启动恢复。")
         if self.isMaximized():
             rect = self.normalGeometry()
             self.config.settings["window_maximized"] = True
@@ -1280,7 +1288,7 @@ class MainWindow(QMainWindow):
 
     # ---- 文件传输（复制粘贴 / 拖拽）--------------------------------
     def _transfer_target_serial(self) -> str | None:
-        """当前接收文件的设备：优先详情页设备，其次第一台在线设备。"""
+        tr("当前接收文件的设备：优先详情页设备，其次第一台在线设备。")
         if self.detail_serial and self.detail_serial in self.current_devices:
             return self.detail_serial
         for serial, device in self.current_devices.items():
@@ -1292,7 +1300,7 @@ class MainWindow(QMainWindow):
     def open_file_transfer(self, serial: str | None = None) -> None:
         target = serial or self._transfer_target_serial()
         if target is None:
-            self.toast.show_message("没有可用设备，无法传输文件", "error")
+            self.toast.show_message(tr("没有可用设备，无法传输文件"), "error")
             return
         self.show_transfer_page(target)
 
@@ -1305,7 +1313,7 @@ class MainWindow(QMainWindow):
         else:
             remote = payload
             local_dir = str(Path.home() / "Downloads" / "SmartCast")
-        self.status_bar.set_message(f"正在从手机取回 {remote} …", "info")
+        self.status_bar.set_message(tr("正在从手机取回 {} …").format(remote), "info")
         thread = FilePullThread(self.file_transfer, serial, [remote], local_dir, self)
         thread.finished_with_result.connect(self._on_files_pulled)
         thread.finished.connect(lambda: self._file_threads.discard(thread))
@@ -1314,25 +1322,25 @@ class MainWindow(QMainWindow):
 
     def _on_files_pulled(self, serial: str, result) -> None:
         if getattr(result, "ok", False):
-            self.toast.show_message(f"已取回 {result.succeeded} 个文件到电脑", "success")
-            self.status_bar.set_message("文件已取回", "success")
+            self.toast.show_message(tr("已取回 {} 个文件到电脑").format(result.succeeded), "success")
+            self.status_bar.set_message(tr("文件已取回"), "success")
         else:
             detail = "；".join(getattr(result, "messages", ())[:2])
-            self.toast.show_message(f"取回失败：{detail or '未知错误'}", "error")
-            self.status_bar.set_message("文件取回失败", "error")
+            self.toast.show_message(tr("取回失败：{}").format(detail or tr('未知错误')), "error")
+            self.status_bar.set_message(tr("文件取回失败"), "error")
 
     def _push_local_files(self, paths: list[str]) -> None:
         serial = self._transfer_target_serial()
         if serial is None:
-            self.toast.show_message("没有可用设备，无法发送文件", "error")
+            self.toast.show_message(tr("没有可用设备，无法发送文件"), "error")
             return
         valid = [p for p in paths if Path(p).is_file()]
         if not valid:
-            self.toast.show_message("没有可发送的文件", "warning")
+            self.toast.show_message(tr("没有可发送的文件"), "warning")
             return
         if getattr(self, "_file_threads", None) is None:
             self._file_threads = set()
-        self.status_bar.set_message(f"正在发送 {len(valid)} 个文件到 {serial} …", "info")
+        self.status_bar.set_message(tr("正在发送 {} 个文件到 {} …").format(len(valid), serial), "info")
         thread = FilePushThread(self.file_transfer, serial, valid, "/sdcard/Download/SmartCast", self)
         thread.finished_with_result.connect(self._on_files_pushed)
         thread.finished.connect(lambda: self._file_threads.discard(thread))
@@ -1342,16 +1350,16 @@ class MainWindow(QMainWindow):
     def _on_files_pushed(self, serial: str, result) -> None:
         if getattr(result, "ok", False):
             self.toast.show_message(
-                f"已发送 {result.succeeded} 个文件到手机（Download/SmartCast）", "success"
+                tr("已发送 {} 个文件到手机（Download/SmartCast）").format(len(valid)), "success"
             )
-            self.status_bar.set_message(f"文件已发送到 {serial}", "success")
+            self.status_bar.set_message(tr("文件已发送到 {}").format(serial), "success")
         else:
             detail = "；".join(getattr(result, "messages", ())[:2])
-            self.toast.show_message(f"文件发送失败：{detail or '未知错误'}", "error")
-            self.status_bar.set_message("文件发送失败", "error")
+            self.toast.show_message(tr("文件发送失败：{}").format(detail or tr('未知错误')), "error")
+            self.status_bar.set_message(tr("文件发送失败"), "error")
 
     def eventFilter(self, obj, event) -> bool:
-        """全局 Ctrl+V：仅当剪贴板里是文件时才拦截（文字粘贴不受影响）。"""
+        tr("全局 Ctrl+V：仅当剪贴板里是文件时才拦截（文字粘贴不受影响）。")
         if event.type() == QEvent.KeyPress and event.key() == Qt.Key_V and (
             event.modifiers() & Qt.ControlModifier
         ):
@@ -1411,9 +1419,9 @@ class MainWindow(QMainWindow):
         valid = [f for f in files if Path(f).is_file()]
         if not valid:
             self.transfer_page.set_busy(False)
-            self.transfer_page.set_idle("没有可发送的文件")
+            self.transfer_page.set_idle(tr("没有可发送的文件"))
             return
-        self.status_bar.set_message(f"正在发送 {len(valid)} 个文件到 {serial} …", "info")
+        self.status_bar.set_message(tr("正在发送 {} 个文件到 {} …").format(len(valid), serial), "info")
 
         thread = FilePushThread(self.file_transfer, serial, valid, remote_dir, self)
         thread.progress.connect(self.transfer_page.update_progress)
@@ -1426,9 +1434,9 @@ class MainWindow(QMainWindow):
         conflict = self._resolve_pull_conflicts(remote, local)
         if conflict is None:
             self.transfer_page.set_busy(False)
-            self.transfer_page.set_idle("已取消取回")
+            self.transfer_page.set_idle(tr("已取消取回"))
             return
-        self.status_bar.set_message(f"正在从 {serial} 取回文件 …", "info")
+        self.status_bar.set_message(tr("正在从 {} 取回文件 …").format(serial), "info")
         thread = FilePullThread(
             self.file_transfer, serial, remote, local, self, conflict=conflict
         )
@@ -1441,31 +1449,31 @@ class MainWindow(QMainWindow):
     def _on_page_push_done(self, serial: str, result) -> None:
         self.transfer_page.finish_transfer("sending", result)
         if result.succeeded > 0:
-            self.toast.show_message(f"已发送 {result.succeeded} 个文件到手机", "success")
+            self.toast.show_message(tr("已发送 {} 个文件到手机").format(result.succeeded), "success")
             tone = "warning" if result.failed else "success"
             self.status_bar.set_message(
-                f"发送完成：成功 {result.succeeded}，失败 {result.failed}", tone
+                tr("发送完成：成功 {}，失败 {}").format(result.succeeded, result.failed), tone
             )
         else:
-            detail = "；".join(result.messages[:2]) or "没有文件发送成功"
-            self.toast.show_message(f"发送失败：{detail}", "error")
-            self.status_bar.set_message("文件发送失败", "error")
+            detail = "；".join(result.messages[:2]) or tr("没有文件发送成功")
+            self.toast.show_message(tr("发送失败：{}").format(detail), "error")
+            self.status_bar.set_message(tr("文件发送失败"), "error")
 
     def _on_page_pull_done(self, serial: str, result) -> None:
         self.transfer_page.finish_transfer("receiving", result)
         if result.succeeded > 0:
-            self.toast.show_message(f"已取回 {result.succeeded} 个文件到电脑", "success")
+            self.toast.show_message(tr("已取回 {} 个文件到电脑").format(result.succeeded), "success")
             tone = "warning" if result.failed else "success"
             self.status_bar.set_message(
-                f"取回完成：成功 {result.succeeded}，失败 {result.failed}", tone
+                tr("取回完成：成功 {}，失败 {}").format(result.succeeded, result.failed), tone
             )
         else:
-            detail = "；".join(result.messages[:2]) or "没有文件取回成功"
-            self.toast.show_message(f"取回失败：{detail}", "error")
-            self.status_bar.set_message("文件取回失败", "error")
+            detail = "；".join(result.messages[:2]) or tr("没有文件取回成功")
+            self.toast.show_message(tr("取回失败：{}").format(detail), "error")
+            self.status_bar.set_message(tr("文件取回失败"), "error")
 
     def _resolve_pull_conflicts(self, remote_paths: list[str], local_dir: str) -> str | None:
-        """同名文件必须明确选择策略，不静默覆盖。"""
+        tr("同名文件必须明确选择策略，不静默覆盖。")
         local = Path(local_dir)
         names = [Path(path.rstrip("/")).name for path in remote_paths]
         conflicts = [name for name in names if (local / name).exists()]
@@ -1474,22 +1482,22 @@ class MainWindow(QMainWindow):
             return "overwrite"
 
         box = QMessageBox(self)
-        box.setWindowTitle("处理同名文件")
+        box.setWindowTitle(tr("处理同名文件"))
         box.setIcon(QMessageBox.Warning)
         conflict_text = "、".join(conflicts[:4])
         if len(conflicts) > 4:
-            conflict_text += " 等"
-        box.setText("目标电脑目录中已有同名文件")
+            conflict_text += tr(" 等")
+        box.setText(tr("目标电脑目录中已有同名文件"))
         detail = ""
         if conflicts:
-            detail += f"冲突文件：{conflict_text}\n"
+            detail += tr("冲突文件：{}\n").format(conflict_text)
         if duplicate_names:
-            detail += "本次选取中也包含来自不同手机目录的同名文件。\n"
-        box.setInformativeText(detail + "请选择本次取回的统一处理方式。")
-        rename_btn = box.addButton("自动重命名", QMessageBox.AcceptRole)
-        overwrite_btn = box.addButton("覆盖", QMessageBox.DestructiveRole)
-        skip_btn = box.addButton("跳过同名", QMessageBox.ActionRole)
-        cancel_btn = box.addButton("取消", QMessageBox.RejectRole)
+            detail += tr("本次选取中也包含来自不同手机目录的同名文件。\n")
+        box.setInformativeText(detail + tr("请选择本次取回的统一处理方式。"))
+        rename_btn = box.addButton(tr("自动重命名"), QMessageBox.AcceptRole)
+        overwrite_btn = box.addButton(tr("覆盖"), QMessageBox.DestructiveRole)
+        skip_btn = box.addButton(tr("跳过同名"), QMessageBox.ActionRole)
+        cancel_btn = box.addButton(tr("取消"), QMessageBox.RejectRole)
         box.setDefaultButton(rename_btn)
         box.exec()
         clicked = box.clickedButton()
@@ -1502,7 +1510,7 @@ class MainWindow(QMainWindow):
         return "rename"
 
     def _play_content_transition(self) -> None:
-        """页面内容淡入 + 轻微右移回归；可被动画开关关闭。"""
+        tr("页面内容淡入 + 轻微右移回归；可被动画开关关闭。")
         if not self.animations_enabled or self.animation_scale <= 0:
             return
         duration = max(1, int(220 * self.animation_scale))
@@ -1568,8 +1576,8 @@ class MainWindow(QMainWindow):
         self._play_content_transition()
         self.header.settings_button.setEnabled(False)
         self.sidebar.set_active("settings")
-        self.header.set_context("设置")
-        self.status_bar.set_message("设置")
+        self.header.set_context(tr("设置"))
+        self.status_bar.set_message(tr("设置"))
         self.check_tool("adb", self.config.settings.get("adb_path", ""), notify=False)
         self.check_tool("scrcpy", self.config.settings.get("scrcpy_path", ""), notify=False)
 
@@ -1595,7 +1603,7 @@ class MainWindow(QMainWindow):
             return
         if self._update_check_in_progress:
             if manual:
-                self.settings_page.set_update_status("正在检查更新，请稍候…", "muted")
+                self.settings_page.set_update_status(tr("正在检查更新，请稍候…"), "muted")
             return
         self._update_check_in_progress = True
         if manual or (
@@ -1618,40 +1626,40 @@ class MainWindow(QMainWindow):
 
     def _on_update_checked(self, info, error: str, manual: bool) -> None:
         if error:
-            self.settings_page.set_update_status(f"检查更新失败：{error}", "error")
+            self.settings_page.set_update_status(tr("检查更新失败：{}").format(error), "error")
             if manual:
-                self.toast.show_message("检查更新失败，请稍后重试", "error")
+                self.toast.show_message(tr("检查更新失败，请稍后重试"), "error")
             return
         if info is None:
             self._available_update = None
             self.settings_page.clear_update_available()
             self.settings_page.set_update_status(
-                f"当前已是最新版本 v{APP_VERSION}", "success"
+                tr("当前已是最新版本 v{}").format(APP_VERSION), "success"
             )
             if manual:
-                self.toast.show_message("当前已是最新版本", "success")
+                self.toast.show_message(tr("当前已是最新版本"), "success")
             return
 
         self._available_update = info
         self.settings_page.set_update_available(info)
-        self.status_bar.set_message(f"发现新版本 v{info.version}", "success")
-        self.toast.show_message(f"发现新版本 v{info.version}，可在设置中下载", "success", 5000)
+        self.status_bar.set_message(tr("发现新版本 v{}").format(info.version), "success")
+        self.toast.show_message(tr("发现新版本 v{}，可在设置中下载").format(info.version), "success", 5000)
         if hasattr(self, "tray") and not manual:
             self.tray.showMessage(
-                "SmartCast 有可用更新",
-                f"新版本 v{info.version} 已发布，可在设置页打开下载。",
+                tr("SmartCast 有可用更新"),
+                tr("新版本 v{} 已发布，可在设置页打开下载。").format(info.version),
                 QSystemTrayIcon.Information,
                 5000,
             )
         if manual:
-            notes = info.notes[:1800] if info.notes else "暂无详细更新说明。"
+            notes = info.notes[:1800] if info.notes else tr("暂无详细更新说明。")
             box = QMessageBox(self)
-            box.setWindowTitle("发现新版本")
+            box.setWindowTitle(tr("发现新版本"))
             box.setIcon(QMessageBox.Information)
-            box.setText(f"SmartCast v{info.version} 已发布")
+            box.setText(tr("SmartCast v{} 已发布").format(info.version))
             box.setInformativeText(notes)
-            download_btn = box.addButton("打开下载页", QMessageBox.AcceptRole)
-            box.addButton("稍后", QMessageBox.RejectRole)
+            download_btn = box.addButton(tr("打开下载页"), QMessageBox.AcceptRole)
+            box.addButton(tr("稍后"), QMessageBox.RejectRole)
             box.exec()
             if box.clickedButton() is download_btn:
                 self.open_update_download(info.installer_url or info.html_url)
@@ -1665,8 +1673,8 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.overview_page)
         self.header.settings_button.setEnabled(True)
         self.sidebar.set_active("home")
-        self.header.set_context("首页")
-        self.status_bar.set_message("首页")
+        self.header.set_context(tr("首页"))
+        self.status_bar.set_message(tr("首页"))
 
     def show_transfer_page(self, serial: str | None = None) -> None:
         self.detail_serial = serial
@@ -1675,8 +1683,8 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.transfer_page)
         self.header.settings_button.setEnabled(True)
         self.sidebar.set_active("transfer")
-        self.header.set_context("文件传输")
-        self.status_bar.set_message("文件传输")
+        self.header.set_context(tr("文件传输"))
+        self.status_bar.set_message(tr("文件传输"))
 
     def show_media_page(self) -> None:
         self.detail_serial = None
@@ -1684,8 +1692,8 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.media_page)
         self.header.settings_button.setEnabled(True)
         self.sidebar.set_active("media")
-        self.header.set_context("媒体管理")
-        self.status_bar.set_message("媒体管理")
+        self.header.set_context(tr("媒体管理"))
+        self.status_bar.set_message(tr("媒体管理"))
 
     def show_sessions_page(self) -> None:
         self.detail_serial = None
@@ -1693,45 +1701,109 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.sessions_page)
         self.header.settings_button.setEnabled(True)
         self.sidebar.set_active("sessions")
-        self.header.set_context("投屏中心")
-        self.status_bar.set_message("投屏中心")
+        self.header.set_context(tr("投屏中心"))
+        self.status_bar.set_message(tr("投屏中心"))
 
     def show_guide_page(self) -> None:
         self.detail_serial = None
         self.stack.setCurrentWidget(self.guide_page)
         self.header.settings_button.setEnabled(True)
         self.sidebar.set_active("guide")
-        self.header.set_context("使用指南")
-        self.status_bar.set_message("使用指南")
+        self.header.set_context(tr("使用指南"))
+        self.status_bar.set_message(tr("使用指南"))
 
     def show_cast_settings_page(self) -> None:
         self.stack.setCurrentWidget(self.cast_page)
         self.header.settings_button.setEnabled(True)
         self.sidebar.set_active("cast")
-        self.header.set_context("投屏设置")
-        self.status_bar.set_message("投屏参数")
+        self.header.set_context(tr("投屏设置"))
+        self.status_bar.set_message(tr("投屏参数"))
 
     def show_log_page(self) -> None:
         self.stack.setCurrentWidget(self.log_page)
         self.header.settings_button.setEnabled(True)
         self.sidebar.set_active("logs")
-        self.header.set_context("运行日志")
-        self.status_bar.set_message("运行日志")
+        self.header.set_context(tr("运行日志"))
+        self.status_bar.set_message(tr("运行日志"))
 
     def show_device_page(self) -> None:
         self.detail_serial = None
         self.stack.setCurrentWidget(self.device_page)
         self.header.settings_button.setEnabled(True)
         self.sidebar.set_active("devices")
-        self.header.set_context("设备管理")
-        self.status_bar.set_message("就绪")
+        self.header.set_context(tr("设备管理"))
+        self.status_bar.set_message(tr("就绪"))
+
+    def _restart_app(self) -> None:
+        """以相同方式重新启动应用（开发模式重启脚本，打包版重启 exe）。
+
+        启动前先释放单实例互斥体，否则新进程会因“已在运行”而拒绝启动。
+        """
+        import subprocess
+        import sys
+        main_mod = sys.modules.get("__main__")
+        if main_mod is not None and hasattr(main_mod, "_release_single_instance_mutex"):
+            main_mod._release_single_instance_mutex()
+        else:
+            # 兜底：直接关闭当前进程持有的互斥体句柄不可达时，延迟 2 秒再拉起新进程，
+            # 等待旧进程完全退出后互斥体自动销毁
+            import time
+            if getattr(sys, "frozen", False):
+                cmd = [sys.executable]
+            else:
+                cmd = [sys.executable, "main.py"]
+                time.sleep(2)
+            subprocess.Popen(cmd)
+            QApplication.quit()
+            return
+        if getattr(sys, "frozen", False):
+            subprocess.Popen([sys.executable])
+        else:
+            subprocess.Popen([sys.executable, "main.py"], cwd=str(Path(__file__).resolve().parent.parent))
+        QApplication.quit()
+        if getattr(sys, "frozen", False):
+            subprocess.Popen([sys.executable])
+        else:
+            subprocess.Popen([sys.executable, "main.py"], cwd=str(Path(__file__).resolve().parent.parent))
+        QApplication.quit()
+
+    def _rebuild_for_language(self) -> None:
+        tr("切换语言后原地重建主窗口：新窗口以新语言构建，旧窗口走完整清理。")
+        if getattr(self, "_rebuilding", False):
+            return
+        self._rebuilding = True
+        self.logger.info("切换语言：开始重建主窗口")
+        try:
+            # 回收旧托盘图标，避免切换多次后托盘残留多个图标
+            if getattr(self, "tray", None) is not None:
+                try:
+                    self.tray.hide()
+                except Exception:
+                    pass
+            from ui.main_window import MainWindow
+            new_window = MainWindow(self.config)
+            new_window.setWindowIcon(self.windowIcon())
+            new_window.show()
+            self._really_quit = True
+            self.hide()
+            self.close()
+            self.deleteLater()
+            self.logger.info("切换语言：主窗口重建完成")
+        except Exception as error:
+            self.logger.error("切换语言重建主窗口失败：%s", error, exc_info=True)
+            self.toast.show_message(tr("语言切换失败：{}").format(error), "error")
 
     def save_settings(self, settings: dict) -> None:
+        old_language = self.config.settings.get("language", "zh")
         old_adb_path = self.adb.adb_path
         old_scrcpy_path = self.scrcpy.scrcpy_path
         old_render_driver = self.scrcpy.render_driver
         self.config.settings.update(settings)
         self.config.save()
+        from utils.i18n import set_language as _sl
+        new_language = self.config.settings.get("language", "zh")
+        _sl(new_language)
+        language_changed = new_language != old_language
         new_adb_path = resolve_tool(settings.get("adb_path", ""), "resources/adb", "adb")
         new_scrcpy_path = resolve_tool(settings.get("scrcpy_path", ""), "resources/scrcpy", "scrcpy")
         new_render_driver = settings.get("render_driver", "opengl")
@@ -1762,7 +1834,7 @@ class MainWindow(QMainWindow):
         if not self.auto_scan_enabled and adb_changed and not active:
             self.request_scan()
         self._update_scan_status()
-        saved_message = "设置已保存并应用" + ("；渲染后端将在下次投屏生效" if render_changed and active else "")
+        saved_message = tr("设置已保存并应用") + (tr("；渲染后端将在下次投屏生效") if render_changed and active else "")
         self.settings_page.set_saved(saved_message)
         self.status_bar.set_message(saved_message, "success")
         self.toast.show_message(saved_message, "success")
@@ -1770,11 +1842,14 @@ class MainWindow(QMainWindow):
             self.check_tool("adb", settings.get("adb_path", ""), notify=False)
         if scrcpy_changed:
             self.check_tool("scrcpy", settings.get("scrcpy_path", ""), notify=False)
+        if language_changed:
+            self.toast.show_message(tr("语言已切换，正在应用新语言…"), "success")
+            self._language_rebuild_timer.start()
 
     def reset_settings(self) -> None:
         self.settings_page.load(ConfigManager.default_settings())
-        self.settings_page.set_hint("已载入默认值，点击“保存并应用”后生效")
-        self.toast.show_message("已载入默认设置", "info")
+        self.settings_page.set_hint(tr("已载入默认值，点击“保存并应用”后生效"))
+        self.toast.show_message(tr("已载入默认设置"), "info")
 
     def check_tool(self, tool: str, path: str, notify: bool = False) -> None:
         existing = self.tool_threads.get(tool)
@@ -1790,18 +1865,18 @@ class MainWindow(QMainWindow):
     def _tool_checked(self, tool: str, ok: bool, message: str, notify: bool) -> None:
         if tool == "adb":
             self.settings_page.set_adb_status(ok, message)
-            self.header.set_adb_status(ok, "ADB 已连接" if ok else "ADB 异常")
-            self.status_bar.set_adb(ok, "ADB 已连接" if ok else "ADB 异常")
+            self.header.set_adb_status(ok, tr("ADB 已连接") if ok else tr("ADB 异常"))
+            self.status_bar.set_adb(ok, tr("ADB 已连接") if ok else tr("ADB 异常"))
         else:
             self.settings_page.set_scrcpy_status(ok, message)
         self.settings_page.set_tool_busy(tool, False)
         if ok:
             if notify:
-                self.toast.show_message(f"{tool.upper()} 检测通过", "success")
+                self.toast.show_message(tr("{} 检测通过").format(tool.upper()), "success")
         else:
-            self.settings_page.set_error(f"{tool.upper()} 检测失败：{message}")
+            self.settings_page.set_error(tr("{} 检测失败：{}").format(tool.upper(), message))
             if notify:
-                self.toast.show_message(f"{tool.upper()} 检测失败", "error")
+                self.toast.show_message(tr("{} 检测失败").format(tool.upper()), "error")
 
     def _tool_thread_finished(self, tool: str) -> None:
         self.tool_threads.pop(tool, None)
@@ -1814,15 +1889,15 @@ class MainWindow(QMainWindow):
     def open_logs(self) -> None:
         LOG_DIR.mkdir(exist_ok=True)
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(LOG_DIR))):
-            self.toast.show_message("无法打开日志目录", "error")
+            self.toast.show_message(tr("无法打开日志目录"), "error")
 
     def clear_interface_logs(self) -> None:
         self.log_page.clear_log()
-        self.toast.show_message("界面日志已清空", "info", 1600)
+        self.toast.show_message(tr("界面日志已清空"), "info", 1600)
 
     def export_logs(self) -> None:
         default_name = f"smartcast-log-{datetime.now():%Y%m%d-%H%M%S}.txt"
-        path, _ = QFileDialog.getSaveFileName(self, "导出日志", default_name, "Text files (*.txt);;All files (*.*)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("导出日志"), default_name, "Text files (*.txt);;All files (*.*)")
         if not path:
             return
         source = LOG_DIR / "smartcast.log"
@@ -1833,9 +1908,9 @@ class MainWindow(QMainWindow):
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(content)
         except OSError as error:
-            self.toast.show_message(f"导出失败：{error}", "error")
+            self.toast.show_message(tr("导出失败：{}").format(error), "error")
             return
-        self.toast.show_message("日志已导出", "success")
+        self.toast.show_message(tr("日志已导出"), "success")
 
     def _append_log(self, line: str) -> None:
         self.log_page.append_log(line)
@@ -1846,7 +1921,7 @@ class MainWindow(QMainWindow):
             self.toast.reposition()
 
     def closeEvent(self, event) -> None:
-        """关闭前停止所有后台线程、定时器与动画，避免析构阶段崩溃。"""
+        tr("关闭前停止所有后台线程、定时器与动画，避免析构阶段崩溃。")
         # 有托盘时：点 X 只隐藏窗口，真正退出走托盘菜单
         if getattr(self, "_tray_active", False) and not getattr(self, "_really_quit", False):
             event.ignore()
@@ -1854,7 +1929,7 @@ class MainWindow(QMainWindow):
             if not getattr(self, "_tray_hint_shown", False):
                 self.tray.showMessage(
                     "SmartCast",
-                    "已最小化到托盘。双击图标可重新打开，右键可重启 ADB 或退出。",
+                    tr("已最小化到托盘。双击图标可重新打开，右键可重启 ADB 或退出。"),
                     QSystemTrayIcon.Information,
                     4000,
                 )

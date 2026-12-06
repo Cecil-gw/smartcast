@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from utils.i18n import tr
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
@@ -11,17 +13,19 @@ from ui.theme import COLORS
 class Sidebar(QWidget):
     navigation_requested = Signal(str)
 
-    NAV_ITEMS = (
-        ("home", "首页", "bolt"),
-        ("devices", "设备管理", "phone"),
-        ("sessions", "投屏中心", "monitor"),
-        ("cast", "投屏设置", "screen"),
-        ("guide", "使用指南", "help"),
-        ("media", "媒体管理", "folder"),
-        ("transfer", "文件传输", "export"),
-        ("logs", "日志", "list"),
-        ("settings", "设置", "settings"),
-    )
+    @staticmethod
+    def _nav_items():
+        return (
+            ("home", tr("首页"), "bolt"),
+            ("devices", tr("设备管理"), "phone"),
+            ("sessions", tr("投屏中心"), "monitor"),
+            ("cast", tr("投屏设置"), "screen"),
+            ("guide", tr("使用指南"), "help"),
+            ("media", tr("媒体管理"), "folder"),
+            ("transfer", tr("文件传输"), "export"),
+            ("logs", tr("日志"), "list"),
+            ("settings", tr("设置"), "settings"),
+        )
 
     def __init__(self, status_bar: QWidget, parent=None) -> None:
         super().__init__(parent)
@@ -36,7 +40,7 @@ class Sidebar(QWidget):
 
 
         self.buttons: dict[str, QPushButton] = {}
-        for key, text, icon_name in self.NAV_ITEMS:
+        for key, text, icon_name in self._nav_items():
             button = QPushButton(text)
             button.setObjectName("NavButton")
             button.setCheckable(True)
@@ -65,5 +69,5 @@ class Sidebar(QWidget):
 
     def _refresh_button_icon(self, nav_key: str, button: QPushButton, active: bool) -> None:
         color = "#3F6555" if active else COLORS["muted"]
-        icon_name = dict((k, i) for k, _, i in self.NAV_ITEMS)[nav_key]
+        icon_name = dict((k, i) for k, _, i in self._nav_items())[nav_key]
         button.setIcon(icon(icon_name, color, 17))
